@@ -1,4 +1,4 @@
-// ClimatePulse 1.1.0
+// ClimatePulse 1.2.0
 const modes = {
   heat:['Varme','Heat','fire','#ffad60'],
   cool:['Køl','Cool','snowflake','#71ceff'],
@@ -269,7 +269,9 @@ function applyDesign(root,c){
     for(const el of root.querySelectorAll(parts[part][2])){
       for(const [prop,val] of Object.entries(values)){
         if(!Object.hasOwn(properties,prop)||val==null||val==='')continue;
-        if(prop==='--icon'&&Number.isFinite(+val)){
+        if(prop==='background-color'&&CSS.supports(prop,val)){
+          el.style.background=val;
+        }else if(prop==='--icon'&&Number.isFinite(+val)){
           el.style.setProperty('--icon',val+'px');
           for(const node of el.querySelectorAll('.pic,.pic svg,ha-icon,.pic img')){
             node.style.width=node.style.height=val+'px';
@@ -306,6 +308,20 @@ summary:after{content:'›';margin-left:auto;font-size:20px;color:var(--sub)}
 details[open]>summary,summary:hover{color:var(--link);background:var(--chosen)}
 details[open]>summary:after{transform:rotate(90deg)}
 button{padding:7px 10px;margin:9px;min-height:36px;border:1px solid var(--edge);border-radius:8px;background:var(--field);color:var(--link);cursor:pointer}
+.quick{padding:14px;display:grid;gap:14px}
+.quick select{width:100%;font:inherit;background:var(--field);color:var(--fg);border:1px solid var(--edge);border-radius:9px;padding:10px}
+.quick output{float:right;color:var(--link);font-weight:600;font-variant-numeric:tabular-nums}
+.quick input[type=range]{display:block;width:100%;accent-color:var(--link);margin:8px 0 0;cursor:pointer;height:26px}
+.quick button,.quick small{margin:0}.quick small{padding:0;font-size:12px;line-height:1.55}
+.adjust{display:grid;gap:12px}
+.local{padding:10px}
+.swatch{display:flex;align-items:center;gap:10px}
+.swatch label{display:flex;align-items:center;gap:12px;cursor:pointer;flex:1}
+.swatch input[type=color]{height:32px;width:44px;background:transparent;padding:0;border:0;cursor:pointer}
+.swatch input::-webkit-color-swatch-wrapper{padding:0}
+.swatch input::-webkit-color-swatch{border-radius:8px;border:1px solid var(--edge)}
+.swatch button{padding:0;margin:0;width:34px;min-height:32px;font-size:19px}
+
 ha-form{display:block;padding:10px}small{display:block;padding:9px 12px;color:var(--sub)}
 `;
 const css=`
@@ -511,6 +527,91 @@ dialog::backdrop{background:#03060a66}
 }
 
 `;
+const sizeGroups={
+ room:['Rumfelter','Room tiles',58,170,68,240],
+ drop:['Alle dropdowns','All dropdowns',36,100,78,300],
+ fan_mode:['Blæser','Fan',36,100,78,300],
+ swing_mode:['Sving','Swing',36,100,78,300],
+ swing_horizontal_mode:['Vandret sving','Horizontal swing',36,100,78,300],
+ preset_mode:['Program','Preset',36,100,78,300],
+ steps:['Plus og minus','Plus and minus',34,78,34,78],
+ mode:['Driftsknap','Mode button',34,80,40,170],
+ power:['Tænd/sluk','Power',34,78,34,78],
+ stage:['Varmepumpe','Heat pump',65,320,140,800]
+};
+const selectorFor=k=>k==='steps'?'.setpoint .key':parts[k][2];
+function resizeParts(root,c){
+ const sizes=c.sizes;
+ if(!sizes||!root.host.isConnected||!root.host.offsetWidth)return;
+ const header=root.querySelector('header');
+ for(const k of Object.keys(sizeGroups)){
+   const size=sizes[k];
+   if(!size)continue;
+   const nodes=[...root.querySelectorAll(selectorFor(k))].filter(el=>el.getClientRects().length);
+   if(!nodes.length)continue;
+   const [,,lo,,left]=sizeGroups[k];
+   const w=Math.min(1600,Math.max(1,Number(size.width)||left));
+   const h=Math.min(1600,Math.max(1,Number(size.height)||lo));
+   if(k==='stage'){
+     for(const el of nodes)Object.assign(el.style,{height:h+'px',width:w+'px',maxWidth:'100%',marginInline:'auto',objectFit:'contain'});
+     continue;
+   }
+   const first=nodes[0],parent=first.parentElement;
+   const side=getComputedStyle(parent).flexDirection==='column'&&first.matches('.drop');
+   if(k==='steps'){
+     Object.assign(parent.style,{gap:'clamp(5px,2cqw,14px)'});
+     header.style.height='auto';
+   }
+   if(k==='mode'||k==='power')header.style.height='auto';
+   if(first.matches('.room,.drop')){
+     Object.assign(parent.style,{justifyContent:'center',height:'auto'});
+   }
+   const dim=getComputedStyle(parent);
+   const space=parent.clientWidth-parseFloat(dim.paddingLeft)-parseFloat(dim.paddingRight);
+   const boxes=nodes.map(el=>{
+     const style=el.style;
+     style.zoom='1';
+     let width=Math.min(w,space);
+     if(!side&&el.matches('.room,.drop')){
+       const count=parent.children.length;
+       const even=(space-(parseFloat(dim.columnGap)||0)*(count-1))/count;
+       if(width>even&&width-even<=.55)width=even-.05;
+     }
+     if(k==='steps')width=Math.min(w,Math.max(32,(header.clientWidth-144)/2));
+     if(k==='mode'||k==='power')width=Math.min(w,Math.max(30,(header.clientWidth-(header.querySelector('.setpoint')?.offsetWidth||0))/2-16));
+     Object.assign(style,{minHeight:'0',minWidth:'0',height:h+'px',width:width+'px',maxWidth:'100%'});
+     if(el.matches('.room,.drop'))style.flex=side?'0 0 auto':'0 1 auto';
+     if(side)style.alignSelf='center';
+     return {el,width};
+   });
+   if(k==='mode')first.querySelector('.caption').style.flexShrink='0';
+   const base=k==='steps'?50:k==='mode'||k==='power'?40:k==='room'?90:46;
+   let zoom=Math.min(1.65,h/base);
+   // All siblings share the scale of the longest reading. Zoom participates in
+   // layout, while the box retains its requested physical dimensions.
+   for(let pass=0;pass<6;pass++){
+     for(const {el,width} of boxes){
+       Object.assign(el.style,{zoom:String(zoom),width:width/zoom+'px',height:h/zoom+'px'});
+     }
+     let ratio=1;
+     for(const {el} of boxes){
+       const box=el.getBoundingClientRect();
+       const visible=[...el.children].filter(x=>getComputedStyle(x).position!=='absolute'&&x.getClientRects().length);
+       let needX=0,needY=0;
+       for(const child of visible){
+         const r=child.getBoundingClientRect();
+         needX=Math.max(needX,box.left-r.left,r.right-box.right);
+         needY=Math.max(needY,box.top-r.top,r.bottom-box.bottom);
+       }
+       ratio=Math.min(ratio,el.clientHeight/Math.max(1,el.scrollHeight),el.clientWidth/Math.max(1,el.scrollWidth),
+         box.height/(box.height+2*needY),box.width/(box.width+2*needX));
+     }
+     if(ratio>=.995||zoom<=.35)break;
+     zoom=Math.max(.35,zoom*ratio*.95);
+   }
+ }
+}
+
 class ClimatePulse extends HTMLElement{
   constructor(){
     super();this.attachShadow({mode:'open'});
@@ -593,8 +694,16 @@ class ClimatePulse extends HTMLElement{
     catch(err){message.textContent=err?.message||'ClimatePulse: '+service}
     finally{this.busy=false}
   }
-  connectedCallback(){currentCards.add(this)}
-  disconnectedCallback(){currentCards.delete(this);clearTimeout(this.timer)}
+  connectedCallback(){
+    currentCards.add(this);
+    this.resize=new ResizeObserver(([entry])=>{
+      const w=entry.contentRect.width;
+      if(w!==this.lastWidth){this.lastWidth=w;if(this.c)resizeParts(this.shadowRoot,this.c)}
+    });
+    this.lastWidth=null;
+    this.resize.observe(this);
+  }
+  disconnectedCallback(){currentCards.delete(this);this.resize?.disconnect();clearTimeout(this.timer)}
   static getConfigElement(){return document.createElement('climatepulse-editor')}
   static getStubConfig(h){return {entity:Object.keys(h.states).find(k=>k.startsWith('climate.'))||'',rooms:[]}}
   setConfig(config){this.c=config;this.draw()}
@@ -694,6 +803,13 @@ class ClimatePulse extends HTMLElement{
       }
     });
     applyDesign(root,c);
+    panel.querySelectorAll('.room').forEach((el,i)=>{
+      const style=rooms(c)[i].style;
+      for(const [k,q] of [['tc','.temp'],['hc','.hum'],['ic','.pic svg,.pic ha-icon']]){
+        if(style?.[k]&&CSS.supports('color',style[k]))el.querySelectorAll(q).forEach(n=>n.style.color=style[k]);
+      }
+    });
+    resizeParts(root,c);
   }
 }
 function measured(el,prop){
@@ -712,6 +828,11 @@ class ClimateEditor extends HTMLElement{
     super();this.attachShadow({mode:'open'});
     this.shadowRoot.innerHTML='<style>'+editorCSS+'</style><section></section>';
     this.ui=this.shadowRoot.querySelector('section');
+    this.ui.addEventListener('toggle',event=>{
+      const active=event.target;
+      if(!active.open||active.parentElement!==this.ui)return;
+      for(const other of this.ui.children)if(other!==active&&other.open)other.open=false;
+    },true);
   }
   connectedCallback(){
     this.observer=new ResizeObserver(()=>this.schedule());
@@ -760,6 +881,7 @@ class ClimateEditor extends HTMLElement{
       dialog.open=true;
       dialog.innerHTML='<button class="choice" aria-pressed="true">Auto</button><button class="choice">Low</button>';
       applyDesign(sample.shadowRoot,this.c);
+      resizeParts(sample.shadowRoot,this.c);
       return sample.shadowRoot;
     };
     try{
@@ -830,34 +952,62 @@ class ClimateEditor extends HTMLElement{
       f.addEventListener('focusout',()=>this.schedule());
       if(parent.open&&this.isConnected)f.refreshValues();
     };
-    const styleValues=(fields,i)=>this.measure(find=>{
+    const roomColours=i=>this.measure(find=>{
       const index=i==null?0:Math.max(0,rooms(this.c).indexOf(this.c.rooms[i]));
       const tile=find('.room',index);
-      const source={
-        bg:['.stage','background-color'],ink:['.panel','color'],tile:['.room','background-color'],
-        font:['.panel','font-family'],size:['.panel','font-size'],gap:['.grid','gap'],pad:['.panel','padding-block'],
-        icon:['.room','--icon'],radius:['.room','border-radius'],ic:['.room','icon-color'],
-        tc:['.temp','color'],hc:['.hum','color'],ts:['.temp','font-size'],hs:['.hum','font-size']
+      return {
+        ic:measured(tile,'icon-color'),
+        tc:measured(tile.querySelector('.temp')||find('.temp'),'color'),
+        hc:measured(tile.querySelector('.hum')||find('.hum'),'color')
       };
-      return Object.fromEntries(fields.map(([k])=>{
-        const [selector,prop]=source[k];
-        const node=selector==='.room'?tile:tile.querySelector(selector)||find(selector);
-        return [k,measured(node,prop)];
-      }));
     });
-    const styleFields=['bg','ink','tile','font','size','gap','pad','icon','radius','ic','tc','hc','ts','hs'].map((k,i)=>[k,(da?
-      ['Baggrund','Tekst','Feltfarve','Skrifttype','Tekststørrelse','Afstand','Indermargen','Ikonstørrelse','Hjørner','Ikonfarve','Temperaturfarve','Fugtfarve','Temperaturstørrelse','Fugtstørrelse']:
-      ['Background','Text','Tile','Font','Font size','Gap','Padding','Icon size','Radius','Icon colour','Temperature colour','Humidity colour','Temperature size','Humidity size'])[i],
-      [4,5,6,7,8,12,13].includes(i)?{number:{min:0,max:100,mode:'box',unit_of_measurement:'px'}}:undefined]);
     const general=group(this.ui,'general',tr('Varmepumpe','Heat pump'),'air-conditioner');
     form(general,{entity:this.c.entity,language:this.c.language},[
       ['entity',tr('Vælg varmepumpe','Choose heat pump'),{entity:{domain:'climate'}}],
       ['language',tr('Sprog','Language'),{select:{options:[{label:'Dansk',value:'da'},{label:'English',value:'en'}]}}]
     ],v=>update({entity:v.entity,language:v.language},true));
-    const appearance=group(this.ui,'sensor_design',tr('Sensorvisning og knapstørrelse','Sensor design and button size'),'view-dashboard-outline');
+    const quick=group(this.ui,'quick',tr('Tilpas størrelse','Resize controls'),'resize');
+    const box=document.createElement('div');
+    box.className='quick';
+    box.innerHTML='<select aria-label="'+tr('Element','Element')+'"></select>'+
+      ['height','width'].map(k=>'<label>'+properties[k][da?0:1]+'<output></output><input type="range" name="'+k+'"></label>').join('')+
+      '<small>'+tr('Tekst, ikoner og afstande følger størrelsen. Brede felter kan flytte til næste række.','Text, icons and spacing scale together. Wide items can wrap to the next row.')+'</small>'+
+      '<button type="button">'+tr('Nulstil størrelse','Reset size')+'</button>';
+    quick.append(box);
+    const pick=box.querySelector('select');
+    for(const [k,v] of Object.entries(sizeGroups))if(!menuIcons[k]||choices(this.h.states?.[this.c.entity]?.attributes||{},k).length)pick.add(new Option(v[da?0:1],k));
+    pick.value=this.sizePart||'room';if(!pick.value)pick.value='room';
+    const ranges=[...box.querySelectorAll('input')];
+    const sync=()=>{
+      if(!quick.open||!quick.isConnected)return;
+      const key=pick.value;
+      const dims=this.measure(find=>{
+        const el=find(selectorFor(key));
+        return [measured(el,'height'),measured(el,'width')];
+      });
+      ranges.forEach((range,i)=>{
+        const value=this.c.sizes?.[key]?.[range.name]??dims[i];
+        const limits=sizeGroups[key];
+        range.min=Math.min(value,limits[2+i*2]);range.max=Math.max(value,limits[3+i*2]);
+        range.value=value;
+        range.previousElementSibling.textContent=value+' px';
+      });
+    };
+    pick.onchange=()=>{this.sizePart=pick.value;sync()};
+    quick.addEventListener('toggle',sync);
+    for(const range of ranges)range.oninput=()=>{
+      for(const x of ranges)x.previousElementSibling.textContent=x.value+' px';
+      const size=Object.fromEntries(ranges.map(x=>[x.name,Number(x.value)]));
+      update({sizes:{...this.c.sizes,[pick.value]:size}});
+    };
+    box.querySelector('button').onclick=()=>{
+      const sizes={...this.c.sizes};delete sizes[pick.value];update({sizes});
+      requestAnimationFrame(sync);
+    };
+    requestAnimationFrame(sync);
+    const appearance=group(this.ui,'sensor_design',tr('Design og størrelse','Design and size'),'view-dashboard-outline');
     const layout=layoutNumber(this.c);
     const designs=(layout?compactDesigns:sensorDesigns).map((pair,i)=>({label:(i+1)+' · '+pair[da?0:1],value:String(i+1)}));
-    const buttonSize=()=>this.c.design?.plus?.width??this.c.design?.minus?.width??50;
     form(appearance,{family:layout?'compact':'classic'},[
       ['family',tr('Kortlayout','Card layout'),{select:{mode:'dropdown',options:[
         {label:tr('Kompakt','Compact'),value:'compact'},{label:tr('Oprindelig','Original'),value:'classic'}
@@ -867,63 +1017,101 @@ class ClimateEditor extends HTMLElement{
     form(appearance,{[field]:String(layout||designNumber(this.c))},[
       [field,tr('Design','Design'),{select:{mode:'dropdown',options:designs}}]
     ],v=>update({[field]:Number(v[field])||(layout?1:6)},true));
-    const sizeField=form(appearance,{size:buttonSize()},[['size',tr('Størrelse på begge ± knapper','Size of both ± buttons'),{number:{min:30,max:80,step:1,mode:'box',unit_of_measurement:'px'}}]],v=>{
-      const design={...this.c.design};
-      const n=Number(v.size)||50;
-      for(const k of ['minus','plus'])design[k]={...design[k],width:n,height:n};
-      update({design});
-    });
-
-    sizeField.refreshValues=()=>{if(sizeField.data.size!==buttonSize())sizeField.data={size:buttonSize()}};
     const list=this.c.rooms||[],root=group(this.ui,'rooms',tr('Rum','Rooms')+' · '+list.length+'/12');
-    const advanced=group(this.ui,'advanced',tr('Avanceret udseende','Advanced appearance'),'tune');
-    const areas=[
-      ['base',tr('Kort og varmepumpe','Card and heat pump'),'card-outline',['card','stage']],
-      ['buttons',tr('Temperaturbjælke og knapper','Temperature bar and buttons'),'thermometer',['bar','mode','target','minus','plus','power']],
-      ['menus',tr('Dropdowns og menuer','Dropdowns and menus'),'menu-down',['strip','drop','title','value','menu','choice','selected',...optionGroups.map(g=>g[0])]],
-      ['tiles',tr('Sensorer','Sensors'),'home-thermometer-outline',['grid','room','name','temp','hum']]
-    ];
-    const buckets=[
-      [tr('Størrelse og form','Size and shape'),['height','width','min-height','border-radius']],
-      [tr('Afstand og margener','Spacing and margins'),['gap','margin-top','margin-bottom','margin-inline','padding-block','padding-inline']],
-      [tr('Tekst og ikoner','Text and icons'),['font-size','--icon','font-weight','font-family']],
-      [tr('Farver og opacitet','Colours and opacity'),['color','icon-color','background-color','opacity']]
-    ];
-    const lazy=(el,fn)=>{
-      let done=false;
-      const load=()=>{if(!done&&el.open){done=true;fn()}};
-      el.addEventListener('toggle',load);load();
+    appearance.append(quick);
+    const fine=group(appearance,'fine',tr('Tekst og afstand','Text and spacing'),'format-size');
+    const colours=group(this.ui,'colours',tr('Farver','Colours'),'palette-outline');
+    const resetText=tr('Nulstil','Reset');
+    const choose=(parent,items,initial,draw)=>{
+      const wrap=document.createElement('div'),select=document.createElement('select'),body=document.createElement('div');
+      wrap.className='quick tune';body.className='adjust';
+      select.setAttribute('aria-label',parent.querySelector('summary span').textContent);
+      for(const [key,label] of items)select.add(new Option(label,key));
+      const key=parent.dataset.key;
+      select.value=this.selections?.[key]||initial;
+      if(!select.value)select.value=initial;
+      const refresh=()=>{
+        if(!parent.open||!parent.isConnected)return;
+        body.replaceChildren();
+        draw(body,select.value);
+      };
+      select.onchange=()=>{(this.selections??={})[key]=select.value;refresh()};
+      wrap.append(select,body);parent.append(wrap);
+      parent.addEventListener('toggle',refresh);
+      if(parent.open)requestAnimationFrame(refresh);
     };
-    for(const [key,title,mdi,ids] of areas){
-      const area=group(advanced,'area_'+key,title,mdi);
-      lazy(area,()=>{
-        for(const part of ids){
-          const [dk,en,,glyph]=parts[part];
-          const sub=group(area,'part_'+part,tr(dk,en),glyph);
-          lazy(sub,()=>{
-            for(const [name,props] of buckets){
-              const slot=group(sub,part+'_'+props[0],name,'tune-variant');
-              lazy(slot,()=>{
-                const fields=props.map(k=>{
-                  const [d,e]=properties[k],text=k.endsWith('color')||k==='font-family';
-                  const opacity=k==='opacity',weight=k==='font-weight';
-                  return [k,tr(d,e),text?{text:{}}:{number:{mode:'box',min:weight?100:0,max:opacity?100:weight?900:1600,step:1,...(weight?{}:{unit_of_measurement:opacity?'%':'px'})}}];
-                });
-                filled(slot,fields,()=>this.c.design?.[part],()=>this.measure(find=>{
-                  const el=find(parts[part][2]);
-                  return Object.fromEntries(props.map(k=>[k,measured(el,k)]));
-                }),next=>update({design:{...this.c.design,[part]:next}}));
-              });
-            }
-            const reset=document.createElement('button');
-            reset.type='button';reset.textContent=tr('Nulstil element','Reset element');
-            reset.onclick=()=>{const design={...this.c.design};delete design[part];update({design},true)};
-            sub.append(reset);
-          });
+    const slider=(body,label,min,max,value,unit,save)=>{
+      const row=document.createElement('label'),input=document.createElement('input'),out=document.createElement('output');
+      input.type='range';input.min=Math.min(min,value);input.max=Math.max(max,value);input.value=value;
+      input.setAttribute('aria-label',label);
+      const show=()=>{out.textContent=input.value+unit};
+      input.oninput=()=>{show();save(Number(input.value))};
+      show();row.append(label,out,input);body.append(row);
+    };
+    const button=(body,title,fn)=>{
+      const el=document.createElement('button');el.type='button';el.textContent=title;el.onclick=fn;body.append(el);
+    };
+    const patch=(part,prop,v)=>{
+      const design={...this.c.design},entry={...design[part]};
+      if(v==null)delete entry[prop];else entry[prop]=v;
+      if(Object.keys(entry).length)design[part]=entry;else delete design[part];
+      update({design});
+    };
+    const settings={
+      temp:['font-size'],hum:['font-size'],name:['font-size'],target:['font-size'],
+      title:['font-size'],value:['font-size'],mode:['font-size','--icon','border-radius'],
+      room:['--icon','gap','border-radius','padding-block'],grid:['gap','margin-top'],
+      bar:['padding-block','padding-inline'],drop:['--icon','gap','border-radius'],
+      strip:['gap','padding-block'],card:['padding-block','padding-inline']
+    };
+    choose(fine,Object.keys(settings).map(k=>[k,parts[k][da?0:1]]),'temp',(body,key)=>{
+      const props=settings[key];
+      this.measure(find=>{
+        const el=find(parts[key][2]);
+        for(const prop of props){
+          const val=this.c.design?.[key]?.[prop]??measured(el,prop);
+          slider(body,properties[prop][da?0:1],prop==='font-size'?9:0,prop==='--icon'?56:40,Number(val),' px',n=>patch(key,prop,n));
         }
       });
-    }
-    filled(group(advanced,'menu_icons',tr('Dropdown-ikoner','Dropdown icons')),optionGroups.map(([k,d,e])=>[k,tr(d,e),{icon:{}}]),()=>this.c.menu_icons,()=>Object.fromEntries(optionGroups.map(([k])=>[k,'mdi:'+menuIcons[k]])),menu_icons=>update({menu_icons}));
+      button(body,resetText,()=>{
+        const design={...this.c.design},entry={...design[key]};
+        for(const prop of props)delete entry[prop];
+        if(Object.keys(entry).length)design[key]=entry;else delete design[key];
+        update({design},true);
+      });
+    });
+    const text='color',bg='background-color',ic='icon-color';
+    const palette={
+      rooms:[tr('Rum og målinger','Rooms and readings'),[['name',text],['temp',text],['hum',text],['room',ic,tr('Rumikoner','Room icons')],['room',bg,tr('Baggrund','Background')]]],
+      bar:[tr('Temperatur og knapper','Temperature and buttons'),[['target',text],['mode',text],['mode',ic,tr('Driftsikon','Mode icon')],['minus',text],['plus',text],['power',ic],['bar',bg,tr('Baggrund','Background')]]],
+      menus:[tr('Dropdowns og menuer','Dropdowns and menus'),[['title',text],['value',text],['drop',ic,tr('Ikoner','Icons')],['drop',bg,tr('Dropdown-baggrund','Dropdown background')],['menu',bg],['choice',text],['selected',text]]],
+      card:[tr('Kort og baggrunde','Card and backgrounds'),[['card',bg],['grid',bg],['strip',bg],['power',bg],['mode',bg],['minus',bg],['plus',bg]]]
+    };
+    const hex=colour=>{
+      const ctx=document.createElement('canvas').getContext('2d');
+      ctx.fillStyle=colour;ctx.fillRect(0,0,1,1);
+      return '#'+[...ctx.getImageData(0,0,1,1).data].slice(0,3).map(v=>v.toString(16).padStart(2,'0')).join('');
+    };
+    const swatch=(body,label,value,save)=>{
+      const row=document.createElement('div'),input=document.createElement('input'),caption=document.createElement('label');
+      input.type='color';input.value=hex(value);input.setAttribute('aria-label',label);
+      input.oninput=()=>save(input.value);
+      caption.append(input,label);row.className='swatch';row.append(caption);
+      button(row,'↺',()=>save(null));row.lastChild.setAttribute('aria-label',resetText+' '+label);
+      body.append(row);
+    };
+    choose(colours,Object.entries(palette).map(([k,v])=>[k,v[0]]),'rooms',(body,k)=>{
+      this.measure(find=>{
+        for(const [part,prop,label] of palette[k][1]){
+          const value=this.c.design?.[part]?.[prop]||measured(find(parts[part][2]),prop);
+          swatch(body,label||parts[part][da?0:1],value,v=>{
+            patch(part,prop,v);if(!v)this.draw();
+          });
+        }
+        const target={rooms:'room',menus:'drop',bar:'bar',card:'card'}[k];
+        slider(body,tr('Opacitet','Opacity'),0,100,this.c.design?.[target]?.opacity??measured(find(parts[target][2]),'opacity'),' %',n=>patch(target,'opacity',n));
+      });
+    });
     const camera=group(general,'camera',tr('Kamera og billede','Camera and image'),'camera-outline');
     form(camera,{camera_image:this.c.camera_image,image:this.c.image},[['camera_image',tr('Kamera','Camera'),{entity:{domain:'camera'}}],['image',tr('Reservebillede','Fallback image')]],v=>update({camera_image:v.camera_image,image:v.image}));
     const animation=general;
@@ -951,15 +1139,7 @@ class ClimateEditor extends HTMLElement{
       const g=group(controls,k,k==='swing_mode'&&!choices(attrs,'swing_horizontal_mode').length?tr('Sving','Swing'):tr(d,e));
       toggles(g,[[k,tr('Vis dropdown','Show dropdown')],...values.map(v=>[optionKey(k,v),optionText(v,k)])]);
     }
-    const styleGroup=group(advanced,'style',tr('Fælles stil','Shared style'));
-    for(const [key,title,indices] of [
-      ['colours',tr('Farver','Colours'),[0,1,2,9,10,11]],
-      ['fonts',tr('Tekst og ikoner','Text and icons'),[3,4,7,12,13]],
-      ['spacing',tr('Afstand og hjørner','Spacing and corners'),[5,6,8]]
-    ]){
-      const fields=indices.map(i=>styleFields[i]);
-      filled(group(styleGroup,key,title),fields,()=>this.c.style,()=>styleValues(fields),style=>update({style}));
-    }
+    filled(group(controls,'menu_icons',tr('Dropdown-ikoner','Dropdown icons')),optionGroups.map(([k,d,e])=>[k,tr(d,e),{icon:{}}]),()=>this.c.menu_icons,()=>Object.fromEntries(optionGroups.map(([k])=>[k,'mdi:'+menuIcons[k]])),menu_icons=>update({menu_icons}));
     filled(group(general,'icons',tr('Tilstande · mdi: eller /local/','Modes · mdi: or /local/')),Object.entries(modes).map(([k,m])=>[k,m[da?0:1]]),()=>this.c.icons,()=>Object.fromEntries(Object.entries(modes).map(([k,m])=>[k,'mdi:'+m[2]])),icons=>update({icons}));
 
     const action=(parent,label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;parent.append(b)};
@@ -973,11 +1153,25 @@ class ClimateEditor extends HTMLElement{
       ],v=>change({symbol:Number(v.symbol??-1)}));
       const custom=group(roomIcons,'custom'+i,tr('Eget ikon eller billede','Custom icon or image'),'image-outline');
       form(custom,{icon:r.icon},[['icon',tr('Tilsidesæt illustration · mdi: eller /local/','Override illustration · mdi: or /local/')]],v=>change({icon:v.icon}));
-      filled(group(g,'s'+i,tr('Udseende','Style')),styleFields.slice(7),()=>this.c.rooms[i]?.style,()=>styleValues(styleFields.slice(7),i),style=>change({style}));
+      const local=group(g,'s'+i,tr('Egne farver','Custom colours'),'palette-outline');
+      const render=()=>{
+        if(!local.open||!local.isConnected)return;
+        local.querySelector('.adjust')?.remove();
+        const body=document.createElement('div');body.className='adjust local';local.append(body);
+        const vals=roomColours(i);
+        for(const [key,label] of [['tc',tr('Temperatur','Temperature')],['hc',tr('Fugt','Humidity')],['ic',tr('Ikon','Icon')]]){
+          swatch(body,label,this.c.rooms[i].style?.[key]||vals[key],v=>{
+            const style={...this.c.rooms[i].style};
+            if(v)style[key]=v;else delete style[key];
+            change({style});if(!v)requestAnimationFrame(render);
+          });
+        }
+      };
+      local.ontoggle=render;if(local.open)requestAnimationFrame(render);
       action(g,tr('Fjern rum','Remove room'),()=>update({rooms:this.c.rooms.filter((_,j)=>j!==i)},true));
     });
     general.append(camera);
-    this.ui.append(advanced);
+    this.ui.append(appearance,colours,general,root,controls);
     if(list.length<12)action(root,tr('+ Tilføj rum','+ Add room'),()=>update({rooms:[...(this.c.rooms||[]),{}]},true));
   }
 }
