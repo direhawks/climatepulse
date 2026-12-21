@@ -1,4 +1,4 @@
-// ClimatePulse 1.0.0
+// ClimatePulse 1.0.1
 const modes = {
   heat:['Varme','Heat','fire','#ffad60'],
   cool:['Køl','Cool','snowflake','#71ceff'],
@@ -35,9 +35,16 @@ const optionGroups=[
 const choices=(attrs,k)=>Array.isArray(attrs[k+'s'])?attrs[k+'s'].filter(v=>typeof v==='string'):[];
 const visible=(c,k)=>c.controls?.[k]!==false;
 const optionKey=(k,v)=>k+'_'+Array.from(v,x=>x.codePointAt(0).toString(16)).join('_');
-const menuIcons={fan_mode:'fan',swing_mode:'air-conditioner',swing_horizontal_mode:'swap-horizontal',preset_mode:'format-list-bulleted'};
+const menuIcons={fan_mode:'fan',swing_mode:'swap-vertical',swing_horizontal_mode:'swap-horizontal',preset_mode:'format-list-bulleted'};
 const chevron='<svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>';
-const optionText=v=>v==null?'—':String(v).replace(/_/g,' ').replace(/(^|[ -])\w/g,x=>x.toUpperCase()).replace('Mid-Top','Mid-top').replace('Mid-Bottom','Mid-bottom');
+function optionText(v,key){
+  if(v==null)return '—';
+  const compact=String(v).toLowerCase().replace(/[^a-z0-9]/g,'');
+  if(key==='preset_mode'&&/^(heat|heating)?8c?15c?$/.test(compact))return '8°/15°';
+  const map=key==='swing_mode'?{up:'Top',upmid:'Mid-top',mid:'Middle',downmid:'Mid-bottom',middown:'Mid-bottom',down:'Bottom'}:
+    key==='fan_mode'?{mid:'Medium',lowmid:'Medium-Low',midlow:'Medium-Low',highmid:'Medium-High',midhigh:'Medium-High'}:{};
+  return Object.hasOwn(map,compact)?map[compact]:String(v).replace(/_/g,' ').replace(/(^|[ -])\w/g,x=>x.toUpperCase()).replace('Mid-Top','Mid-top').replace('Mid-Bottom','Mid-bottom');
+}
 function consoleView(c,p,da,unit){
   const a=p?.attributes||{},mode=p?.state,off=mode==='off',ready=Object.hasOwn(modes,mode);
   const hvac=choices(a,'hvac_mode'),tr=(d,e)=>da?d:e;
@@ -63,26 +70,26 @@ function consoleView(c,p,da,unit){
     const label=k==='swing_mode'&&!choices(a,'swing_horizontal_mode').length?tr('Sving','Swing'):tr(d,e);
     menus[k]={items,label,selected:a[k]};
     rows+='<button type="button" class="drop" aria-haspopup="dialog" data-menu="'+k+'" '+(off||!ready?'disabled':'')+'>'+
-      icon(c.menu_icons?.[k]||'mdi:'+menuIcons[k])+'<span><small>'+label+'</small><span class="value">'+escapeHTML(optionText(a[k]))+'</span></span>'+chevron+'</button>';
+      icon(c.menu_icons?.[k]||'mdi:'+menuIcons[k])+'<span><small>'+label+'</small><span class="value">'+escapeHTML(optionText(a[k],k))+'</span></span>'+chevron+'</button>';
   }
   return {power,temp,rows:rows?'<div class="dropsBar">'+rows+'</div>':'',menus};
 }
 function itemIcon(k,v,i){
   if(k==='hvac_mode')return icon('mdi:'+modes[v][2]);
   if(k==='fan_mode')return icon('mdi:alpha-'+(v.toLowerCase()==='auto'?'a':'f')+'-circle-outline').replace('alpha-f','numeric-'+Math.min(9,i+1));
-  const symbol={top:'arrow-up','mid-top':'arrow-top-right',middle:'arrow-right','mid-bottom':'arrow-bottom-right',bottom:'arrow-down',auto:'shuffle',swing:'swap-vertical',quiet:'leaf',powerful:'arm-flex','+8/15°c':'sun-thermometer-outline'};
-  return icon('mdi:'+(symbol[v.toLowerCase()]||menuIcons[k]));
+  const symbol={top:'arrow-up','mid-top':'arrow-top-right',middle:'arrow-right','mid-bottom':'arrow-bottom-right',bottom:'arrow-down',auto:'shuffle',swing:'swap-vertical',quiet:'leaf',powerful:'arm-flex','8°/15°':'sun-thermometer-outline'};
+  return icon('mdi:'+(symbol[optionText(v,k).toLowerCase()]||menuIcons[k]));
 }
 function command(key,value,caption,current=false,disabled=false,title=''){
   return '<button type="button" class="key" data-command="'+key+'" data-value="'+escapeHTML(value)+'"'+
     (title?' aria-label="'+escapeHTML(title)+'"':'')+(disabled?' disabled':'')+
     (current?' aria-pressed="true"':'')+'>'+caption+'</button>';
 }
-function syncStage(stage,p){
+function syncStage(stage,p,motion){
   const a=p?.attributes||{},mode=p?.state;
-  const running=mode!=='off'&&Object.hasOwn(modes,mode)&&!['idle','off'].includes(a.hvac_action);
-  const v=String(a.swing_mode).toLowerCase(),h=String(a.swing_horizontal_mode).toLowerCase();
-  const fan=String(['quiet','powerful'].includes(String(a.preset_mode).toLowerCase())?a.preset_mode:a.fan_mode).toLowerCase();
+  const running=mode!=='off'&&Object.hasOwn(modes,mode)&&(motion!=='activity'||!['idle','off'].includes(a.hvac_action));
+  const v=optionText(a.swing_mode,'swing_mode').toLowerCase(),h=String(a.swing_horizontal_mode).toLowerCase();
+  const fan=String(['quiet','powerful'].includes(String(a.preset_mode).toLowerCase())?a.preset_mode:optionText(a.fan_mode,'fan_mode')).toLowerCase();
   stage.className='stage '+(running?'active':'off')+(['on','auto','swing','vertical','both'].includes(v)?' swing':'')+(['on','auto','swing'].includes(h)||['horizontal','both'].includes(v)?' side':'');
   stage.style.setProperty('--speed',(({'medium-low':1.95,'medium-high':.95,low:2.5,high:.65,quiet:3,powerful:.5})[fan]??1.35)+'s');
   stage.style.setProperty('--tilt',(h==='left'?-34:h==='right'?34:0)+'deg');
@@ -100,7 +107,7 @@ function machine(d){
  const id=n=>'url(#'+n+d+')';
  const grad=(n,stops,rad=false)=>{const tag=rad?'radialGradient':'linearGradient';return '<'+tag+' id="'+n+d+'" '+(rad?'':'x2="0" y2="1"')+'>'+stops.map(([offset,color,opacity=1])=>'<stop offset="'+offset+'%" stop-color="'+color+'" stop-opacity="'+opacity+'"/>').join('')+'</'+tag+'>'};
  let effect=[
-  '<g class="flow" opacity=".8">'+many(7,i=>'<path d="M'+(150+i*50)+' 151v16" stroke="var(--a)" opacity=".25"  stroke-width="2"/>')+'</g>',
+  '<g class="flow" opacity=".8">'+many(7,i=>'<path class="vaneFlow" d="M'+(150+i*50)+' 151q2 8 0 16" stroke="var(--a)" opacity=".25"  stroke-width="2"/>')+'</g>',
   '<g class="flow" stroke="var(--a)" stroke-width="2" fill="none" stroke-linecap="round">'+many(13,i=>'<path class="jet" data-i="'+i+'" style="animation-delay:-'+i*.153+'s" opacity="'+(.25+i%3*.18)+'"/>')+'</g>',
   '<g class="beam"><path d="M126 140H474L527 212H73Z" fill="'+id('fade')+'" opacity=".6"/></g>',
   '<g class="glow"><ellipse cx="300" cy="148" rx="210" ry="37" fill="'+id('halo')+'"/></g>',
@@ -237,7 +244,11 @@ dialog::backdrop{background:#03060a66}
 .error{color:#ff998b;text-align:center}
 @container(max-width:480px){.drop{flex-direction:column;gap:3px;text-align:center;font-size:.93em}.drop .arrow,.unit .arrow{display:none}.setpoint{gap:6px;font-size:1.25em}header{padding:9px 7px}.unit{padding:7px;gap:4px}.room{flex-basis:65px;font-size:.93em}}
 @container(max-width:365px){.unit .caption{display:none}.key{width:34px;height:34px}.setpoint{font-size:1.12em}.dropsBar{padding:6px;gap:4px}}
-@media(prefers-reduced-motion:reduce){.stage *{animation:none!important;transition:none!important}.stage .particle{display:none}}
+@media(prefers-reduced-motion:reduce){.stage:not([data-motion=always]) *{animation:none!important;transition:none!important}.stage:not([data-motion=always]) .particle{display:none}}
+.stage[data-motion=still] *{animation:none!important;transition:none!important}
+.stage[data-motion=still] .particle,.drops[style*="none"] .particle{display:none;animation:none!important}
+.active .vaneFlow{animation:vaneFlow var(--speed) ease-out infinite}
+@keyframes vaneFlow{0%{opacity:0;transform:translateY(-4px)}35%{opacity:.65}100%{opacity:0;transform:translateY(25px)}}
 .flap{transform-origin:300px 140px;transform:scaleY(.21);transition:transform .65s ease}.blade{transform-box:fill-box;transform-origin:center;transform:skewX(var(--tilt));transition:transform .5s}.active .flap{transform:scaleY(var(--angle))}.active.swing .flap{animation:swing 4.8s ease-in-out infinite alternate}.active.side .blade{animation:side 3.2s ease-in-out infinite alternate}.active .rotor{animation:spin var(--speed) linear infinite;transform-box:fill-box;transform-origin:center}.flow,.rotor,.glow,.beam,.meter,.rings{opacity:0;transition:opacity .5s}.active .flow,.active .glow,.active .beam,.active .meter,.active .rings{opacity:1}.active .rotor{opacity:.6}.active .jet{animation:jet var(--speed) linear infinite;stroke-dasharray:16 32}.active .particle{animation:fall calc(var(--speed)*1.7) ease-out infinite both}.active .glow{animation:glow 2.8s ease-in-out infinite alternate}.beam{transform-origin:300px 142px}.active .beam{animation:sweep calc(var(--speed)*3) ease-in-out infinite alternate}.active .pulse{animation:pulse calc(var(--speed)*2.1) ease-out infinite both;transform-origin:300px 135px}.paused *{animation-play-state:paused!important}.off .flap{transform:scaleY(1.05);transform-origin:300px 126px}.active .strip{animation:scan calc(var(--speed)*2.8) linear infinite;stroke-dasharray:55 365}
 @keyframes swing{from{transform:scaleY(.16)}to{transform:scaleY(.95)}}@keyframes side{from{transform:skewX(-35deg)}to{transform:skewX(35deg)}}@keyframes spin{to{transform:rotate(360deg)}}@keyframes jet{to{stroke-dashoffset:-96}}@keyframes fall{0%{opacity:0;transform:translate(0,0)}20%{opacity:.9}100%{opacity:0;transform:translate(var(--dx),57px)}}@keyframes glow{from{opacity:.22}to{opacity:.95}}@keyframes sweep{from{transform:skewX(-16deg)}to{transform:skewX(16deg)}}@keyframes pulse{from{opacity:.8;transform:scale(.6,.12)}to{opacity:0;transform:scale(1.15,1.3)}}@keyframes scan{to{stroke-dashoffset:-420}}
 `;
@@ -286,7 +297,7 @@ class ClimatePulse extends HTMLElement{
     dlg.dataset.part='menu';
     const offset=menu.items[0]?.toLowerCase()==='auto'?1:0;
     dlg.innerHTML=menu.items.map((v,i)=>{
-      const label=k==='hvac_mode'?modes[v][this.da?0:1]:optionText(v);
+      const label=k==='hvac_mode'?modes[v][this.da?0:1]:optionText(v,k);
       return command(k,v,itemIcon(k,v,i-offset)+escapeHTML(label),menu.selected===v).replace('class="key"','class="choice"');
     }).join('');
     applyDesign(this.shadowRoot,this.c);
@@ -352,24 +363,26 @@ class ClimatePulse extends HTMLElement{
     const shot=camera&&!['unavailable','unknown'].includes(camera.state)?media(camera.attributes?.entity_picture):'';
     const override=c.icons?.[mode];
     const variant=Number(c.animation)||4;
-    const photos=media(override)?[media(override)]:variant===6?[shot,media(c.image)]:[];
+    const photos=variant===6?[media(override),shot,media(c.image)]:[];
     const urls=[...new Set(photos.filter(Boolean))];
     const photo=urls.length?btn(c.entity,'photo','<img alt="">'):'';
     const {power,temp,rows,menus}=consoleView(c,p,da,p?.attributes?.temperature_unit||this.h.config?.unit_system?.temperature||'°C');
     this.menus=menus;this.da=da;
-    const modeButton=visible(c,'mode')?'<button type="button" class="unit" aria-label="'+escapeHTML(label)+'" '+(menus.hvac_mode?'data-menu="hvac_mode" aria-haspopup="dialog"':'data-id="'+escapeHTML(c.entity)+'"')+'><span class="pump">'+icon((!urls.length&&override)||'mdi:'+m[2])+'</span><span class="caption">'+label+'</span>'+(menus.hvac_mode?chevron:'')+'</button>':'';
+    const modeButton=visible(c,'mode')?'<button type="button" class="unit" aria-label="'+escapeHTML(label)+'" '+(menus.hvac_mode?'data-menu="hvac_mode" aria-haspopup="dialog"':'data-id="'+escapeHTML(c.entity)+'"')+'><span class="pump">'+icon((!urls.length&&!media(override)&&override)||'mdi:'+m[2])+'</span><span class="caption">'+label+'</span>'+(menus.hvac_mode?chevron:'')+'</button>':'';
     const content=photo+'<header>'+modeButton+temp+power+'</header>'+rows+'<div class="error" role="status"></div><div class="grid">'+tiles+'</div>';
     const key=JSON.stringify(urls);
     const root=this.shadowRoot;
     if(!root.firstChild)root.innerHTML='<style>'+css+'</style><ha-card><div class="panel"><div class="stage"></div><div class="body"></div><dialog></dialog></div></ha-card>';
     const panel=root.querySelector('.panel'),stage=panel.querySelector('.stage');
+    stage.dataset.motion=c.motion||'system';
     stage.hidden=variant===6||!!photo;
     if(!stage.hidden&&this.variant!==variant){
       stage.innerHTML=machine([1,2,3,4,5].includes(variant)?variant:4);
       this.variant=variant;
     }
-    if((!stage.hidden&&this.pumpState!==p)||this.lastVariant!==variant||this.photoKey!==key){
-      if(!stage.hidden)syncStage(stage,p);
+    if((!stage.hidden&&this.pumpState!==p)||this.motion!==c.motion||this.lastVariant!==variant||this.photoKey!==key){
+      if(!stage.hidden)syncStage(stage,p,c.motion);
+      this.motion=c.motion;
       this.pumpState=p;this.lastVariant=variant;
     }
     if(this.last===content&&this.old===c&&this.photoKey===key)return;
@@ -385,6 +398,11 @@ class ClimatePulse extends HTMLElement{
     if(!Object.hasOwn(modes,mode))popup.close();
     if(!popup.open)popup.replaceChildren();
     panel.querySelector('.body').innerHTML=content;
+    const badge=panel.querySelector('.pump');
+    if(badge&&!urls.length&&media(override)){
+      const custom=document.createElement('img');custom.alt='';custom.src=media(override);
+      custom.onload=()=>badge.replaceChildren(custom);
+    }
     const img=panel.querySelector('.photo img');
     if(img){
       img.onerror=()=>{if(urls.length)img.src=urls.shift();else img.parentElement.remove()};
@@ -467,6 +485,13 @@ class ClimateEditor extends HTMLElement{
     form(group(this,'menu_icons',tr('Dropdown-ikoner','Dropdown icons')),this.c.menu_icons,optionGroups.map(([k,d,e])=>[k,tr(d,e),{icon:{}}]),menu_icons=>update({menu_icons}));
     const animation=group(this.ui,'animation',tr('Varmepumpens animation','Heat pump animation'));
     form(animation,{animation:String(this.c.animation||4)},[['animation',tr('Visning','Display'),{select:{mode:'dropdown',options:animations.map((pair,i)=>({label:(i<5?(i+1)+' · ':'')+pair[da?0:1],value:String(i+1)}))}}]],v=>update({animation:Number(v.animation)||4}));
+    const motionOptions=[
+      ['system',tr('Når tændt · følg systemets bevægelsesvalg','When on · respect reduced motion')],
+      ['always',tr('Altid når tændt · også ved reduceret bevægelse','Whenever on · override reduced motion')],
+      ['activity',tr('Kun under aktiv drift','Only during active operation')],
+      ['still',tr('Stillbillede','Static image')]
+    ].map(([value,label])=>({value,label}));
+    form(animation,{motion:this.c.motion||'system'},[['motion',tr('Bevægelse','Motion'),{select:{mode:'dropdown',options:motionOptions}}]],v=>update({motion:v.motion||'system'}));
     const controls=group(this.ui,'controls',tr('Knapper på forsiden','Dashboard buttons'));
     const attrs=this.h.states?.[this.c.entity]?.attributes||{};
     const toggles=(parent,fields)=>{
@@ -481,7 +506,7 @@ class ClimateEditor extends HTMLElement{
       const values=choices(attrs,k);
       if(!values.length)continue;
       const g=group(controls,k,k==='swing_mode'&&!choices(attrs,'swing_horizontal_mode').length?tr('Sving','Swing'):tr(d,e));
-      toggles(g,[[k,tr('Vis dropdown','Show dropdown')],...values.map(v=>[optionKey(k,v),optionText(v)])]);
+      toggles(g,[[k,tr('Vis dropdown','Show dropdown')],...values.map(v=>[optionKey(k,v),optionText(v,k)])]);
     }
     form(group(this.ui,'style',tr('Udseende og afstand','Style and spacing')),this.c.style,styleFields,style=>update({style}));
     form(group(this.ui,'icons',tr('Tilstande · mdi: eller /local/','Modes · mdi: or /local/')),this.c.icons,Object.entries(modes).map(([k,m])=>[k,m[da?0:1]]),icons=>update({icons}));

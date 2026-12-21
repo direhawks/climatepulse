@@ -15,7 +15,7 @@ For manual installation, copy [climatepulse-card.js](https://github.com/direhawk
 ## Configure
 
 - **Card and defaults** selects your climate entity and language. The temperature stays centred between the mode menu and the power button.
-- **Heat pump animation** offers five designs. The visible fan is the default. Choose camera / image for a snapshot instead. **Modes** accepts MDI icons or local images per HVAC mode.
+- **Heat pump animation** offers five designs. The visible fan is the default. Motion follows the selected mode even in standby. Choose active operation only, a static display or an explicit reduced-motion override under **Motion**. Animation is decorative and does not indicate compressor activity. Choose camera / image for a snapshot instead. **Modes** accepts MDI icons or local images per HVAC mode.
 - **Dashboard buttons** hides individual actions, menus or options. Fan, swing, horizontal swing and preset menus use the values your device reports.
 - **Customise elements** changes dimensions, margins, padding, colours, opacity and typography. Clear a field or reset the element to restore defaults.
 - **Rooms** pairs sensors. Tap a temperature or humidity reading for details. Hold a tile to open humidity. Empty rooms disappear.

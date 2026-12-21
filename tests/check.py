@@ -26,7 +26,7 @@ with sync_playwright() as pw:
     if 'shot' in sys.argv:
         p.add_style_tag(content='ha-icon{display:inline-block}')
         p.evaluate("""()=>{for(const el of document.querySelector('climatepulse-card').shadowRoot.querySelectorAll('ha-icon')){
-        const icons={'mdi:fan':'M12 12Q5 1 13 2T12 12Q23 5 22 13T12 12Q19 23 11 22T12 12Q1 19 2 11T12 12','mdi:air-conditioner':'M3 5h18v5H3zM6 14l-2 5M12 14v7M18 14l2 5','mdi:format-list-bulleted':'M6 7h15M6 12h15M6 17h15M3 7h.1M3 12h.1M3 17h.1'};
+        const icons={'mdi:fan':'M12 12Q5 1 13 2T12 12Q23 5 22 13T12 12Q19 23 11 22T12 12Q1 19 2 11T12 12','mdi:swap-vertical':'M8 3v15M3 8l5-5 5 5M16 21V6M11 16l5 5 5-5','mdi:format-list-bulleted':'M6 7h15M6 12h15M6 17h15M3 7h.1M3 12h.1M3 17h.1'};
         el.innerHTML='<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="'+(icons[el.getAttribute('icon')]||(el.closest('.pump')?'M12 2C14 9 21 9 20 15A8 8 0 0 1 4 15Q4 11 8 8L9 12Z':'M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0M12 10v9'))+'"/></svg>'}}""")
         p.locator('climatepulse-card').screenshot(path='assets/preview.png')
     if 'logic' in sys.argv:
@@ -100,4 +100,36 @@ with sync_playwright() as pw:
     assert p.locator('.drop').count()==2 and p.locator('.drop').first.bounding_box()['height']==75
     assert p.locator('.setpoint strong').evaluate('e=>getComputedStyle(e).fontSize')=='26px'
     assert p.locator('[data-value="1"]').bounding_box()['width']==50
+    p.evaluate('''()=>{
+      window.setVariant=(animation,motion='system')=>document.querySelector('climatepulse-card').setConfig({
+        entity:'climate.demo',animation,motion,icons:{heat:'/local/heat.png'}
+      });
+      setVariant(4);
+      pump('heat',{hvac_action:'idle',swing_mode:'UpMid',fan_mode:'Mid',preset_mode:'heat_8_15',preset_modes:['none','heat_8_15']});
+    }''')
+    assert p.locator('[data-menu=swing_mode] ha-icon').get_attribute('icon')=='mdi:swap-vertical'
+    assert p.locator('.drop .value').all_text_contents()==['Medium','Mid-top','8°/15°']
+    p.locator('[data-menu=preset_mode]').click()
+    p.get_by_text('8°/15°',exact=True).last.click()
+    assert p.evaluate('calls.at(-1)[2].preset_mode')=='heat_8_15'
+    for i,selector in enumerate(['.vaneFlow','.jet','.beam','.rotor','.pulse'],1):
+        p.evaluate('i=>setVariant(i)',i)
+        target=p.locator(selector).first
+        assert target.is_visible(),selector
+        assert target.evaluate('''async el=>{
+          const frame=()=>[getComputedStyle(el).transform,getComputedStyle(el).strokeDashoffset].join();
+          const before=frame();
+          await new Promise(resolve=>setTimeout(resolve,200));
+          return frame()!==before;
+        }''')
+    p.emulate_media(reduced_motion='reduce')
+    p.evaluate('setVariant(4)')
+    assert p.locator('.rotor').first.evaluate('el=>el.getAnimations().length')==0
+    p.evaluate("setVariant(4,'always')")
+    assert p.locator('.rotor').first.evaluate('el=>el.getAnimations().length')==1
+    p.emulate_media(reduced_motion='no-preference')
+    p.evaluate("setVariant(4,'activity')")
+    assert p.locator('.stage.off').count()==1
+    p.evaluate("pump('off')")
+    assert p.locator('.stage.off').count()==1
     browser.close()
