@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.1
+
+- ClimatePulse 1.2.1 adds four outer margin sliders under Design and size, matching EcoPulse (0–64 px).
+- Adjust the gap before the next card without changing the inner padding. Reset restores earlier YAML margins without applying them twice.
+
 ## 1.2.0
 
 - ClimatePulse 1.2.0 simplifies the editor into five collapsible sections.
