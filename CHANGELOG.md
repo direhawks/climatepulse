@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1
+
+- Keep the selected animation visible in standby. Choose motion behaviour separately from the design.
+- Use a vertical swing icon and display 8°/15° without changing device commands.
+- Recognise compact fan and vane values. Mode images no longer replace the animated panel.
+
 ## 1.0.0
 
 - First ClimatePulse dashboard card for Home Assistant.
