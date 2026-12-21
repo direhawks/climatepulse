@@ -1,0 +1,29 @@
+name: ClimatePulse · regression
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  checks:
+    name: Regression · ${{ matrix.label }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: sensorer og handlinger
+            suite: logic
+          - label: editor og Masonry
+            suite: layout
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: node --check src/climatepulse-card.js
+      - run: python -m pip install playwright==1.56.0
+      - run: python -m playwright install chromium --only-shell
+      - run: python tests/check.py ${{ matrix.suite }}
