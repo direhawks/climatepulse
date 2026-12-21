@@ -14,16 +14,19 @@ For manual installation, copy [climatepulse-card.js](https://github.com/direhawk
 
 ## Configure
 
-- **Card and defaults** selects your climate entity and language. The temperature stays centred between the mode menu and the power button.
-- **Heat pump animation** offers five designs. The visible fan is the default. Motion follows the selected mode even in standby. Choose active operation only, a static display or an explicit reduced-motion override under **Motion**. Animation is decorative and does not indicate compressor activity. Choose camera / image for a snapshot instead. **Modes** accepts MDI icons or local images per HVAC mode.
-- **Dashboard buttons** hides individual actions, menus or options. Fan, swing, horizontal swing and preset menus use the values your device reports.
-- **Customise elements** changes dimensions, margins, padding, colours, opacity and typography. Clear a field or reset the element to restore defaults.
-- **Rooms** pairs sensors. Tap a temperature or humidity reading for details. Hold a tile to open humidity. Empty rooms disappear.
+The editor starts with five collapsed sections.
+
+- **Heat pump** selects the entity, language, animation and motion. The default fans follow the mode, even in standby. Choose active operation only, a still image or a camera here. Mode icons accept MDI names or local images.
+- **Sensor design and button size** offers ten layouts. Design 6 (Water level) shows relative humidity as a water level. Both temperature buttons default to 50 × 50 px. Saved overrides take priority.
+- **Rooms** pairs sensors and suggests illustrations from room names. Choose your own icon under **Room icon**. Tap either value for details or hold a tile for humidity. Empty rooms disappear.
+- **Dashboard buttons** shows or hides controls and individual options supported by your device.
+- **Advanced appearance** groups dimensions, spacing, typography and colours by element. Clear individual fields or reset the element to restore defaults.
 
 ```yaml
 type: custom:climatepulse-card
 entity: climate.example
 animation: 4
+sensor_design: 6
 rooms:
   - name: Studio
     temperature: sensor.studio_temperature

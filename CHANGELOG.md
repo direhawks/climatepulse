@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2
+
+- ClimatePulse 1.0.2 adds ten sensor designs and automatic room illustrations. Water level (6) is the default.
+- Adjust both centred temperature buttons together. The new default is 50 × 50 px.
+- Find everyday settings in five collapsed sections. Advanced controls are grouped by element and property.
+
 ## 1.0.1
 
 - Keep the selected animation visible in standby. Choose motion behaviour separately from the design.

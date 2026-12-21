@@ -10,19 +10,20 @@ with sync_playwright() as pw:
     p.add_script_tag(path='src/climatepulse-card.js')
     p.evaluate("""()=>{
       const card=document.querySelector('climatepulse-card');
-      window.render=(n,mode='heat')=>{
+      window.render=(n,mode='heat',sensor_design)=>{
         const states={'climate.demo':{state:mode,attributes:{temperature:21,hvac_modes:['heat','cool','off'],fan_modes:['Auto','Low','Medium-Low','Medium','Medium-High','High'],fan_mode:'Medium',swing_modes:['Auto','Top','Mid-top','Middle','Mid-bottom','Bottom','Swing'],swing_mode:'Mid-top',preset_modes:['None','Quiet','Powerful','+8/15°C'],preset_mode:'None'}}};
         const rooms=Array.from({length:n},(_,i)=>{
-          states['sensor.t'+i]={state:String(20+i*.5)};
-          states['sensor.h'+i]={state:String(48-i)};
-          return {name:['Studio','Library','Hall','Kitchen','Patio'][i]||'Zone '+i,temperature:'sensor.t'+i,humidity:'sensor.h'+i};
+          states['sensor.t'+i]={state:String([22.3,20.4,21.1,9.2,6][i]??20+i*.5)};
+          states['sensor.h'+i]={state:String([33,52,61,83,42][i]??48-i)};
+          return {name:['Lounge','Bedroom','Bath','Garden','Patio'][i]||'Zone '+i,temperature:'sensor.t'+i,humidity:'sensor.h'+i};
         });
-        card.setConfig({entity:'climate.demo',rooms:[{},...rooms],icons:{dry:'mdi:water'}});
+        card.setConfig({entity:'climate.demo',sensor_design,rooms:[{},...rooms],icons:{dry:'mdi:water'}});
         card.hass={states,language:'en'};
       };
       addEventListener('hass-more-info',e=>window.last=e.detail.entityId);
       render(5);
     }""")
+    assert p.locator('.s6 .wave').count()==5
     if 'shot' in sys.argv:
         p.add_style_tag(content='ha-icon{display:inline-block}')
         p.evaluate("""()=>{for(const el of document.querySelector('climatepulse-card').shadowRoot.querySelectorAll('ha-icon')){
@@ -45,12 +46,35 @@ with sync_playwright() as pw:
     else:
         for w in [280,360,540,900]:
             p.set_viewport_size({'width':w,'height':720})
+            p.evaluate('''()=>{
+                const root=document.querySelector('climatepulse-card').shadowRoot;
+                for(let d=1;d<=10;d++)for(const n of [1,3,5,8,12]){
+                    render(n,'heat',d);
+                    const panel=root.querySelector('.panel');
+                    if(root.querySelectorAll('.s'+d+' .room').length!==n ||
+                       panel.scrollWidth>panel.clientWidth ||
+                       root.querySelectorAll('.temp').length!==n || root.querySelectorAll('.hum').length!==n)
+                        throw Error([innerWidth,d,n]);
+                    for(const b of root.querySelectorAll('.setpoint .key'))
+                        if(b.offsetWidth!==50||b.offsetHeight!==50)throw Error('button size '+innerWidth);
+                }
+            }''')
             for n in range(13):
                 p.evaluate('n=>render(n)',n)
                 assert p.locator('.room').count()==n
                 assert p.locator('.panel').evaluate('e=>e.scrollWidth<=e.clientWidth')
         p.evaluate("""()=>{const el=document.createElement('climatepulse-editor');el.setConfig({});el.hass={language:'da'};document.body.append(el)}""")
         assert p.locator('details[open]').count()==0
+        p.locator('details[data-key=sensor_design] summary').click()
+        fields=p.locator('details[data-key=sensor_design] ha-form')
+        assert fields.first.evaluate("f=>f.schema[0].selector.select.options.length===10 && f.data.sensor_design==='6'")
+        assert fields.last.evaluate('f=>f.data.size')==50
+        fields.first.evaluate("f=>f.dispatchEvent(new CustomEvent('value-changed',{detail:{value:{sensor_design:'10'}}}))")
+        assert p.locator('climatepulse-editor').evaluate('e=>e.c.sensor_design')==10
+        assert p.locator('details[data-key=part_plus]').count()==0
+        for key in ['advanced','area_buttons','part_plus','plus_height']:
+            p.locator(f'details[data-key={key}] > summary').click()
+        p.locator('details[data-key=plus_height] ha-form').wait_for(state='attached')
         p.get_by_text('Rum · 0/12').click()
         for i in range(12): p.get_by_text('+ Tilføj rum').click()
         assert p.get_by_text('+ Tilføj rum').count()==0

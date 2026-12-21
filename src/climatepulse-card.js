@@ -1,4 +1,4 @@
-// ClimatePulse 1.0.1
+// ClimatePulse 1.0.2
 const modes = {
   heat:['Varme','Heat','fire','#ffad60'],
   cool:['Køl','Cool','snowflake','#71ceff'],
@@ -132,6 +132,86 @@ function machine(d){
  '<g class="drops" fill="var(--a)">'+many(9,i=>'<g transform="translate('+(144+39*i)+' 152)"><path class="particle" style="--dx:'+(i-4)*3+'px;animation-delay:-'+(i*.39)+'s" d="M0 0Q-8 11 0 12Q8 11 0 0"/></g>')+'</g></svg>'
 }
 // The same field definitions drive the visual editor and the CSS applied to each part.
+const droplet='<svg viewBox="0 0 16 20" fill="currentColor"><path d="M8 1C6 5 1 9 1 12a7 7 0 1 0 14 0C15 9 10 5 8 1Z"/><path d="M4 12q0 3 3 4" stroke="#fff" opacity=".8" fill="none" stroke-width="1.5" stroke-linecap="round"/></svg>';
+const line=[
+'M8 24v-9q0-5 5-5h22q5 0 5 5v9M24 10v17M12 30v-6a4.5 4.5 0 0 0-9 0v10q0 3 4 3h34q4 0 4-3V24a4.5 4.5 0 0 0-9 0v6H12ZM8 37v4M40 37v4',
+'M6 25V12q0-4 4-4h28q4 0 4 4v13M3 38V28q0-5 4-5h34q4 0 4 5v10M3 33h42M11 23v-5q0-3 3-3h5q3 0 3 3v5M26 23v-5q0-3 3-3h5q3 0 3 3v5',
+'M3 24h42M6 24q0 14 10 14h16q10 0 10-14M14 38l-2 4M34 38l2 4M8 24V10q0-8 9-4l3 3M15 13l9-7M21 16l1 2M26 13l1 2M30 10l1 2',
+'M4 42V19L24 4l20 15v23ZM4 19h40M15 19l9-15 9 15M24 42V31M24 36q-12 0-12-10 12 0 12 10ZM24 31q0-9 12-9 0 9-12 9Z',
+'M3 39l14-23 9 13 6-8 13 18ZM12 25l5 3 4-5M31 15a6 6 0 1 0-1-8M38 5l2-2M41 12h4M22 9h-3M31 3V1',
+'M9 6v14q0 4 6 4t6-4V6M15 6v36M32 42V18Q32 6 40 6v36M32 28h8',
+'M4 7h40v26H4ZM18 41h12M24 33v8M4 27h40',
+'M9 42V6h29v36M5 42h38M31 24v2',
+'M4 13v28M44 41V26H4v10h40M12 20h6M23 26v-8h14q7 0 7 8',
+'M4 41V14L24 5l20 9v27M10 41V19h28v22M11 26h26M11 34h26',
+'M3 25L24 5l21 20M9 21v20h30V21M19 23h10v9H19Z',
+'M5 7h38v34H5ZM5 16h38M5 25h38M5 34h38M15 7v9M31 16v9M16 25v9M31 34v7'
+];
+const art=[
+'<path fill="#805437" d="M7 33h5v9H7zM36 33h5v9h-5z"/><rect x="6" y="9" width="36" height="23" rx="7" fill="A"/><path d="M24 11v17" stroke="#8c4a29" opacity=".5"/><rect x="8" y="24" width="32" height="9" rx="4" fill="B"/><rect x="11" y="16" width="10" height="9" rx="2" fill="#ffebc5" transform="rotate(-12 16 21)"/><rect x="28" y="16" width="9" height="9" rx="2" fill="#ee965f" transform="rotate(13 32 21)"/><path fill="A" d="M3 24a4 4 0 0 1 8 0v6h26v-6a4 4 0 0 1 8 0v10q0 4-4 4H7q-4 0-4-4Z"/><path d="M12 30H36" stroke="#fff" opacity=".65"/>',
+'<rect x="5" y="8" width="38" height="22" rx="5" fill="A"/><rect x="9" y="14" width="14" height="10" rx="3" fill="#faf6ff"/><rect x="25" y="14" width="14" height="10" rx="3" fill="#e1ddff"/><path fill="B" d="M7 20h34l5 11H2Z"/><path fill="A" d="M2 29h44v8H2zM5 37h4v4H5zM39 37h4v4h-4z"/><path stroke="#f8eeff" stroke-width="1.5" d="M4 26h40"/>',
+'<path d="M9 27V10q0-6 7-5l4 4M14 38l-2 4M34 38l2 4" fill="none" stroke="#a8bed9" stroke-width="3"/><path fill="A" d="M14 13Q13 3 24 6Z"/><path d="M22 14l2 3M27 11l2 3M18 17l2 3" stroke="#82ddff" stroke-width="2"/><path fill="B" d="M5 24h38q-1 16-11 16H16Q6 40 5 24Z"/><path fill="A" d="M5 26h38q-2 10-10 10H15Q7 36 5 26Z"/><rect x="2" y="22" width="44" height="5" rx="2.5" fill="#d8f6ff"/><circle cx="34" cy="18" r="3" fill="#b3ebff"/><circle cx="39" cy="12" r="1.8" fill="#b3ebff"/>',
+'<path fill="A" opacity=".35" d="M4 42V18L24 4l20 14v24Z"/><path d="M4 42V18L24 4l20 14v24ZM4 18h40M14 18 24 4l10 14" stroke="B" stroke-width="2.6" fill="none"/><path fill="A" d="M23 36Q10 35 10 25q13 0 13 11M24 31q0-11 13-11 0 11-13 11"/><path d="M24 42V29" stroke="#bafc99" stroke-width="2"/><rect x="2" y="40" width="44" height="4" rx="2" fill="A"/>',
+'<circle cx="32" cy="13" r="9" fill="#ffcf64"/><path fill="B" d="M13 40 32 17l15 23Z"/><path fill="A" d="M1 40 17 10l20 30Z"/><path fill="#f3fbff" d="M10 23 17 10l9 13-6-3-3 4-3-4ZM27 23l5-6 4 6-4-2Z"/><path fill="#69bdac" d="M31 40q3-10 16-9v9Z"/>'
+];
+
+function roomPic(j,d,index){
+ const id='room'+index,c=tones[j%5],gold=d===3,rich=[1,5,9,10].includes(d)&&j<5;
+ const grad=(k,a,b,e)=>'<linearGradient id="'+id+k+'" x2=".28" y2="1"><stop stop-color="'+a+'"/><stop offset=".48" stop-color="'+b+'"/><stop offset="1" stop-color="'+e+'"/></linearGradient>';
+ const defs='<defs>'+grad('a','#ffffff',c,'#334358')+grad('b','#ffffff',c,c)+grad('g','#fff3bc','#e4ba78','#a17537')+'</defs>';
+ const content=rich?art[j].replaceAll('"A"','"url(#'+id+'a)"').replaceAll('"B"','"url(#'+id+'b)"'):'<path d="'+line[j]+'" fill="none" stroke="'+(gold?'url(#'+id+'g)':'currentColor')+'" stroke-width="'+(gold?3.1:2.8)+'" stroke-linecap="round" stroke-linejoin="round"/>';
+ return '<svg viewBox="0 0 48 48" class="'+(rich?'art':'')+'" aria-hidden="true">'+defs+'<g stroke-linecap="round" stroke-linejoin="round">'+content+'</g></svg>';
+}
+const sensorDesigns=[
+ ['Rum i farver','Colourful rooms'],['Fugtringe','Humidity rings'],['Børstet messing','Brushed brass'],
+ ['Varme og kulde','Warm and cool'],['Fugt på linje','Humidity bars'],['Vandspejl','Water level'],
+ ['Enkel talrække','Minimal readings'],['Temperaturbuer','Temperature arcs'],
+ ['Temperaturskala','Temperature bars'],['Farvet glas','Tinted glass']
+];
+const tones=['#ffb56e','#bdabff','#68cfff','#7ce2ab','#8ab7ff'];
+const symbols=['Stue|Living room','Værelse|Bedroom','Bad|Bathroom','Drivhus|Greenhouse','Ude|Outdoors','Køkken|Kitchen','Kontor|Office','Entré|Hall','Gæsteværelse|Guest room','Garage|Garage','Loft|Attic','Kælder|Basement'];
+const roomMatchers=[/stue|living|lounge/,/værelse|bedroom|sove/,/bad|bath/,/drivhus|greenhouse/,/ude|outside|outdoor|garden|have|patio/,/køkken|kitchen/,/kontor|office|studio/,/entré|hall|entry/,/gæst|guest/,/garage/,/loft|attic/,/kælder|basement/];
+function roomSymbol(r,name){
+  if(Number.isInteger(r.symbol)&&r.symbol>=0&&r.symbol<12)return r.symbol;
+  const text=String(name).toLowerCase();
+  if(/gæst|guest/.test(text))return 8;
+  return roomMatchers.findIndex(re=>re.test(text));
+}
+function designNumber(c){
+  const n=Number(c.sensor_design);
+  return Number.isInteger(n)&&n>=1&&n<=10?n:6;
+}
+function numeric(s){
+  const raw=String(s?.state??'').trim();
+  return raw!==''&&Number.isFinite(Number(raw))?Number(raw):null;
+}
+function tileMarkup(r,i,d,h,lang,btn){
+  const primary=r.temperature||r.humidity;
+  const label=r.name||h[primary]?.attributes?.friendly_name||primary;
+  const j=roomSymbol(r,label),t=h[r.temperature],humidity=h[r.humidity];
+  const raw=numeric(t),rh=numeric(humidity),unit=t?.attributes?.unit_of_measurement||'°C';
+  const celsius=raw===null?null:unit==='°F'?(raw-32)*5/9:raw;
+  const pct=Math.max(0,Math.min(100,(celsius??0)/30*100));
+  const heat=celsius===null?'#aab2bd':celsius<12?'#68caff':celsius<21?'#71dfc7':celsius<24?'#ffbf6a':'#ff9068';
+  const level=Math.min(100,Math.max(0,rh??0));
+  const pic=btn(primary,'pic',r.icon||j<0?icon(r.icon):roomPic(j,d,i));
+  const name='<span class="top name">'+([2,6].includes(d)?pic:'')+escapeHTML(label)+'</span>';
+  const text=raw===null?'—':raw.toLocaleString(lang,{minimumFractionDigits:1,maximumFractionDigits:1})+'<sup>'+escapeHTML(unit)+'</sup>';
+  const hot=r.temperature?btn(r.temperature,'hot temp',text):'';
+  const wet=r.humidity?btn(r.humidity,'wet hum',droplet+escapeHTML(reading(humidity,'%',lang))):'';
+  const track='<span class="track" aria-hidden="true"><i></i></span>';
+  const dial='<span class="dial"><svg viewBox="0 0 100 66" fill="none" stroke-width="6" stroke-linecap="round"><path d="M8 51a42 42 0 0 1 84 0" stroke="#39404a"/><path pathLength="100" d="M8 51a42 42 0 0 1 84 0" stroke="'+heat+'" stroke-dasharray="'+pct+' 100"/></svg>'+hot+'</span>';
+  let body=pic+name+hot+wet;
+  if(d===2)body=name+(rh===null?hot:'<span class="meter">'+(hot||wet)+'</span>')+(hot||rh===null?wet:'');
+  if(d===4&&rh!==null)body+=track;
+  if(d===5)body=pic+name+hot+(rh===null?'':track)+wet;
+  if(d===6)body=name+hot+wet+(level?'<span class="wave" aria-hidden="true"></span>':'');
+  if(d===7)body=pic+hot+name+wet;
+  if(d===8&&raw!==null)body=pic+name+dial+wet;
+  if(d===9)body=pic+name+(raw===null?'':track)+hot+wet;
+  return '<div class="tile room" style="--tone:'+tones[(j<0?i:j)%5]+';--heat:'+heat+';--rh:'+level+'%;--pct:'+pct+'%">'+body+'</div>';
+}
+
 const parts={
  card:['Kort og afstand','Card and spacing','.panel','card-outline'],
  stage:['Varmepumpe','Heat pump','.stage svg,.photo img','air-conditioner'],
@@ -236,13 +316,48 @@ dialog{background:#202124;color:inherit;width:min(264px,94vw);max-height:80dvh;p
 dialog::backdrop{background:#03060a66}
 .choice{justify-content:flex-start;gap:13px;width:100%;text-align:left;padding:10px;min-height:46px;border-radius:8px}
 .choice:hover{background:#ffffff12}.choice[aria-pressed=true]{color:#56d4ff;background:#053042}
-.grid{display:flex;flex-wrap:wrap;gap:var(--gap,7px);margin-top:var(--gap,7px)}
-.room{flex:1 1 78px;min-width:0;background:var(--tile,#1e1f21);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;border-radius:var(--radius,13px);padding:10px 3px;text-align:center;cursor:pointer;user-select:none;-webkit-touch-callout:none;border:1px solid #8883}
-.room .top{display:grid;justify-items:center;gap:4px;font-weight:600;max-width:100%}
-.pic{color:var(--ic,#2196f3)}.temp{font-weight:650;font-size:var(--ts,1.23em);color:var(--tc,#ff9e14)}
-.hum{color:var(--hc,#b4b5ba);font-size:var(--hs,.93em)}
+.sensors{display:flex;flex-wrap:wrap;gap:var(--gap,7px);align-items:stretch;color:#f1f2f6;--ink:#ffaf50;--wet:#93d6ff;font-size:var(--size,14px);font-variant-numeric:tabular-nums;margin-top:8px}
+.tile{flex:1 1 88px;min-width:0;border-radius:var(--radius,16px);padding:13px 5px;background:var(--tile,#1e2024);border:1px solid #ffffff0f;color:inherit;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;line-height:1.25;overflow-wrap:anywhere;position:relative;isolation:isolate;overflow:hidden}
+.tile:hover{border-color:var(--tone);filter:brightness(1.1)}.tile>*{max-width:100%}.pic{display:grid;place-items:center;flex-shrink:0;color:var(--tone)}.pic svg{display:block;width:35px;height:35px}.name{font-weight:570}.hot{font-size:1.46em;font-weight:660;letter-spacing:-.045em;color:var(--ink)}.hot sup{font-size:.64em;vertical-align:.35em;font-weight:550;letter-spacing:0;margin-left:1px}.wet{font-size:.96em;display:inline-flex;align-items:center;justify-content:center;gap:3px;color:var(--wet)}.wet svg{width:12px;height:15px;flex-shrink:0}.track{height:5px;background:#ffffff16;border-radius:6px;position:relative;overflow:hidden;width:80%}.track i{display:block;background:var(--wet);width:var(--rh);height:100%;border-radius:8px}.art{filter:drop-shadow(0 3px 3px #0005)}
+.s1 .pic svg{width:var(--icon,46px);height:var(--icon,42px)}.s1 .hot{margin-top:4px}.s1 .wet{color:#c3ccd7}.s1 .wet svg{color:#7ed4ff}.s1 .tile{background:linear-gradient(170deg,color-mix(in srgb,var(--tone) 9%,#1d2025),#1d1e21 60%)}
+.s2{--ink:white}.s2 .tile{background:#1b2027;gap:7px}.s2 .meter{display:grid;place-items:center;border-radius:50%;width:81px;max-width:94%;aspect-ratio:1;background:radial-gradient(closest-side,#19212a 86%,transparent 89%),conic-gradient(#63cef7 var(--rh),#303d4b 0)}.s2 .meter .hot{font-size:1.21em}.s2 .name,.s6 .name{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:5px;text-align:center}.s2 .pic svg,.s6 .pic svg{width:var(--icon,20px);height:var(--icon,20px)}.s2 .wet{font-weight:600}
+.s3{--ink:#f7f3e8;--wet:#a5c9d5}.s3 .tile{background:linear-gradient(125deg,#2c2b28,#191a1a 72%);border:1px solid #af90614f;border-radius:12px;gap:7px}.s3 .pic{width:46px;height:46px;border-radius:50%;box-shadow:inset 0 0 0 1px #ffe2ae35,0 2px 6px #0005;background:radial-gradient(ellipse at 30% 0%,#665138,#24211e 75%)}.s3 .name{color:#ebc58b;font-size:.95em}.s3 .wet{padding-top:6px;border-top:1px solid #b995613b;width:80%}
+.s4{--ink:#fff;--wet:#cae7ff}.s4 .tile{background:linear-gradient(155deg,color-mix(in srgb,var(--heat) 30%,#22242b),#1a1e26 72%);border-color:color-mix(in srgb,var(--heat) 27%,transparent);align-items:flex-start;padding:15px 12px;gap:6px}.s4 .pic{color:var(--heat)}.s4 .pic svg{width:var(--icon,32px);height:var(--icon,32px)}.s4 .hot{font-size:1.61em}.s4 .wet{margin-top:4px}.s4 .track{width:100%;height:4px;--wet:#6bcfff}.s4 .name{font-size:.95em}
+.s5{background:#1d2126;--ink:#ffbb74;--wet:#a3d8fb;padding:0 12px;gap:0;border-radius:16px}.s5 .tile,.s9 .tile{flex-basis:100%;display:grid;align-items:center;grid-template-columns:36px minmax(64px,1fr) 5em minmax(40px,1fr) 5em;text-align:left;gap:10px;background:none;border:0;border-radius:0;padding:9px 5px}.s5 .tile+.tile{border-top:1px solid #ffffff12}.s5 .hot,.s9 .hot{font-size:1.25em;text-align:right}.s5 .wet,.s9 .wet{justify-content:flex-end}.s5 .track{width:100%;--wet:#65cafa;height:6px}
+.s6{--ink:#f6fafb;--wet:#82e7e4}.s6 .tile{background:#172128;gap:9px;padding-bottom:24px}.s6 .hot{font-size:1.65em}.s6 .wave{position:absolute;inset:auto 0 0;height:var(--rh);max-height:100%;z-index:-1;background:linear-gradient(180deg,#1d8da350,#17557055);clip-path:polygon(0 7%,12% 2%,23% 0,36% 2%,60% 9%,72% 10%,87% 7%,100% 1%,100% 100%,0 100%)}.s6 .wet{font-weight:600}.s6 .pic{color:#97d7db}
+.s7{background:#202125;border-radius:16px;gap:0;padding:14px 0;--ink:#f5f6f7;--wet:#bac4ce}.s7 .tile{border:0;border-radius:0;padding:4px 5px;gap:7px;background:transparent}.s7 .tile+.tile{border-left:1px solid #ffffff15}.s7 .hot{font-size:1.6em}.s7 .pic svg{width:var(--icon,26px);height:var(--icon,26px)}.s7 .name{color:#d2d7df;font-size:.94em;font-weight:500}.s7 .wet svg{color:#71cfff}
+.s8{--ink:#ffbc74;--wet:#8cd3fd}.s8 .tile{background:#1d2026;padding:10px 4px;gap:4px}.s8 .dial{width:100px;position:relative;display:grid;place-items:center}.s8 .dial>svg{width:100%;display:block}.s8 .hot{position:absolute;bottom:2%;font-size:1.22em}.s8 .wet{margin-top:5px}.s8 .pic svg{width:var(--icon,28px);height:var(--icon,28px)}
+.s9{--ink:#eef3f6;--wet:#93d6ff;gap:5px}.s9 .tile{background:#1c2026;border-radius:12px;padding:9px 13px;grid-template-columns:42px minmax(70px,1fr) minmax(40px,1.4fr) 5em 5.3em}.s9 .hot{color:var(--heat)}.s9 .track{height:7px;--wet:var(--heat);--rh:var(--pct);width:100%}.s9 .wet{padding:7px 6px;background:#74c6ff12;border-radius:9px;justify-content:center}.s9 .pic svg{height:32px;width:32px}
+.s10{--ink:white;--wet:#c0e1ff}.s10 .tile{background:linear-gradient(155deg,color-mix(in srgb,var(--tone) 25%,#20242b),#1d2025 76%);border:1px solid color-mix(in srgb,var(--tone) 24%,transparent);padding:11px 6px;gap:7px}.s10 .pic{border-radius:14px;background:#ffffff0b;box-shadow:inset 0 1px 1px #ffffff26;display:grid;place-items:center;height:50px;width:50px}.s10 .pic svg{height:39px;width:39px}.s10 .wet{border-radius:99px;background:#11172088;font-size:.88em;padding:5px 9px}.s10 .hot{font-size:1.57em}
+@container(max-width:530px){.sensors{font-size:13px;gap:5px}.tile{flex-basis:77px}.s4 .tile{padding-inline:7px}.s4 .hot{font-size:1.48em}.s5,.s7{gap:0}.s7 .tile{flex-basis:68px}.s2 .name,.s6 .name{flex-direction:column}.s2 .meter .hot{font-size:1.14em}.s5 .tile,.s9 .tile{gap:5px}.s9 .tile{padding-inline:6px}}
+@container(max-width:410px){.tile{flex-basis:95px}.s7 .tile{flex-basis:95px;margin-block:6px}.s5 .tile,.s9 .tile{grid-template-columns:32px minmax(0,1fr) 5em 5.1em}.s5 .track,.s9 .track{grid-row:2;grid-column:2/-1;height:3px}.s9 .pic,.s5 .pic{grid-row:1/3}.s9 .wet{padding:4px 0}}
+.setpoint .key{width:50px;height:50px;font:500 29px/1 Arial,sans-serif;background:#303238;box-shadow:inset 0 1px 0 #ffffff17}
+.setpoint{gap:14px}.setpoint strong{font-size:24px}
+@container(max-width:420px){.setpoint{gap:7px}.unit .caption{display:none}.unit{padding:8px}.setpoint strong{font-size:20px}}
+@container(max-width:310px){.setpoint{gap:3px}.setpoint strong{font-size:15px}.unit,.key[data-command=power]{width:30px;padding:3px}}
+.sensors:empty{display:none}
+.sensors .room{user-select:none;-webkit-touch-callout:none;cursor:pointer}
+.sensors .pic{padding:0;background:transparent}
+.sensors .pic :is(ha-icon,img){width:var(--icon,23px);height:var(--icon,23px);--mdc-icon-size:var(--icon,23px)}
+.sensors .wet svg{flex-shrink:0}
+.sensors .wave{pointer-events:none}
+.sensors .tile .hot{color:var(--tc,var(--ink))}
+.sensors.s9 .tile .hot{color:var(--tc,var(--heat))}
+.sensors .tile .wet{color:var(--hc,var(--wet))}
+.sensors .tile .pic{color:var(--ic,var(--tone))}
+.sensors.s6 .tile .pic{color:var(--ic,#97d7db)}
+.sensors.s5 .hot,.sensors.s9 .hot{grid-column:4;grid-row:1}
+.sensors.s5 .hot{grid-column:3}
+.sensors.s5 .wet,.sensors.s9 .wet{grid-column:5;grid-row:1}
+.sensors.s5 .track{grid-column:4;grid-row:1}
+.sensors.s9 .track{grid-column:3;grid-row:1}
+@container(max-width:410px){
+ .sensors:is(.s5,.s9) .hot{grid-column:3}
+ .sensors:is(.s5,.s9) .wet{grid-column:4}
+ .sensors:is(.s5,.s9) .track{grid-column:2/-1;grid-row:2}
+}
 .error{color:#ff998b;text-align:center}
-@container(max-width:480px){.drop{flex-direction:column;gap:3px;text-align:center;font-size:.93em}.drop .arrow,.unit .arrow{display:none}.setpoint{gap:6px;font-size:1.25em}header{padding:9px 7px}.unit{padding:7px;gap:4px}.room{flex-basis:65px;font-size:.93em}}
+@container(max-width:480px){.drop{flex-direction:column;gap:3px;text-align:center;font-size:.93em}.drop .arrow,.unit .arrow{display:none}.setpoint{gap:6px;font-size:1.25em}header{padding:9px 7px}.unit{padding:7px;gap:4px}}
 @container(max-width:365px){.unit .caption{display:none}.key{width:34px;height:34px}.setpoint{font-size:1.12em}.dropsBar{padding:6px;gap:4px}}
 @media(prefers-reduced-motion:reduce){.stage:not([data-motion=always]) *{animation:none!important;transition:none!important}.stage:not([data-motion=always]) .particle{display:none}}
 .stage[data-motion=still] *{animation:none!important;transition:none!important}
@@ -346,12 +461,8 @@ class ClimatePulse extends HTMLElement{
     const lang=da?'da':'en',m=Object.hasOwn(modes,mode)?modes[mode]:['Utilgængelig','Unavailable','alert-circle-outline','#bbb'];
     const label=m[da?0:1];
     const btn=(id,cl,t)=>'<button type="button" class="'+cl+'" data-id="'+escapeHTML(id)+'">'+t+'</button>';
-    const tiles=rooms(c).map((r,i)=>{
-      const id=r.temperature||r.humidity;
-      return '<div class="room"><div class="top">'+btn(id,'pic',icon(r.icon))+escapeHTML(r.name||h[id]?.attributes?.friendly_name||id)+'</div>'+
-        (r.temperature?btn(r.temperature,'temp',escapeHTML(reading(h[r.temperature],'°C',lang))):'')+
-        (r.humidity?btn(r.humidity,'hum',escapeHTML(reading(h[r.humidity],'%',lang))):'')+'</div>';
-    }).join('');
+    const d=designNumber(c);
+    const tiles=rooms(c).map((r,i)=>tileMarkup(r,i,d,h,lang,btn)).join('');
     const media=value=>{
       const raw=value?.media_content_id||value;
       if(typeof raw!=='string')return '';
@@ -369,7 +480,7 @@ class ClimatePulse extends HTMLElement{
     const {power,temp,rows,menus}=consoleView(c,p,da,p?.attributes?.temperature_unit||this.h.config?.unit_system?.temperature||'°C');
     this.menus=menus;this.da=da;
     const modeButton=visible(c,'mode')?'<button type="button" class="unit" aria-label="'+escapeHTML(label)+'" '+(menus.hvac_mode?'data-menu="hvac_mode" aria-haspopup="dialog"':'data-id="'+escapeHTML(c.entity)+'"')+'><span class="pump">'+icon((!urls.length&&!media(override)&&override)||'mdi:'+m[2])+'</span><span class="caption">'+label+'</span>'+(menus.hvac_mode?chevron:'')+'</button>':'';
-    const content=photo+'<header>'+modeButton+temp+power+'</header>'+rows+'<div class="error" role="status"></div><div class="grid">'+tiles+'</div>';
+    const content=photo+'<header>'+modeButton+temp+power+'</header>'+rows+'<div class="error" role="status"></div><div class="grid sensors s'+d+'">'+tiles+'</div>';
     const key=JSON.stringify(urls);
     const root=this.shadowRoot;
     if(!root.firstChild)root.innerHTML='<style>'+css+'</style><ha-card><div class="panel"><div class="stage"></div><div class="body"></div><dialog></dialog></div></ha-card>';
@@ -413,8 +524,25 @@ class ClimatePulse extends HTMLElement{
       const value=obj?.style?.[key];
       if(value!=null&&!/[;{}]|url\s*\(/i.test(value))el.style.setProperty('--'+key,typeof value==='number'?value+'px':value);
     }};
-    apply(panel,c);applyDesign(root,c);
-    panel.querySelectorAll('.room').forEach((el,i)=>apply(el,rooms(c)[i]));
+    apply(panel,c);
+    const grid=panel.querySelector('.grid');
+    if(c.style?.gap!=null)grid.style.gap='var(--gap)';
+    panel.querySelectorAll('.room').forEach((el,i)=>{
+      const r=rooms(c)[i];
+      apply(el,r);
+      if(c.style?.ink)el.style.color=c.style.ink;
+      if(c.style?.icon!=null||r.style?.icon!=null){
+        const svg=el.querySelector('.pic svg');
+        if(svg)svg.style.width=svg.style.height='var(--icon)';
+      }
+      if(c.style?.tile)el.style.background='var(--tile)';
+      if(c.style?.radius!=null||r.style?.radius!=null)el.style.borderRadius='var(--radius)';
+      for(const [key,cl] of [['ts','.temp'],['hs','.hum']]){
+        const v=el.querySelector(cl);
+        if(v&&(r.style?.[key]!=null||c.style?.[key]!=null))v.style.fontSize='var(--'+key+')';
+      }
+    });
+    applyDesign(root,c);
   }
 }
 class ClimateEditor extends HTMLElement{
@@ -459,31 +587,80 @@ class ClimateEditor extends HTMLElement{
       ['Baggrund','Tekst','Feltfarve','Skrifttype','Tekststørrelse','Afstand','Indermargen','Ikonstørrelse','Hjørner','Ikonfarve','Temperaturfarve','Fugtfarve','Temperaturstørrelse','Fugtstørrelse']:
       ['Background','Text','Tile','Font','Font size','Gap','Padding','Icon size','Radius','Icon colour','Temperature colour','Humidity colour','Temperature size','Humidity size'])[i],
       [4,5,6,7,8,12,13].includes(i)?{number:{min:0,max:100,mode:'box',unit_of_measurement:'px'}}:undefined]);
-    form(group(this.ui,'general',tr('Kort og fælles indstillinger','Card and defaults')),this.c,[['entity',tr('Varmepumpe','Heat pump'),{entity:{domain:'climate'}}],['camera_image',tr('Kamera','Camera'),{entity:{domain:'camera'}}],['image',tr('Reservebillede','Fallback image')],['language',tr('Sprog','Language'),{select:{options:['da','en']}}]],v=>update({entity:v.entity,language:v.language,image:v.image,camera_image:v.camera_image},v.language!==this.c.language||v.entity!==this.c.entity));
-    const design=group(this,'design',tr('Tilpas elementer','Customise elements'));
-    const help=document.createElement('small');
-    help.textContent=tr('Tomme felter bruger standarden. Farver kan angives som #RRGGBB eller var(--primary-color).','Empty fields use defaults. Colours accept #RRGGBB or var(--primary-color).');
-    design.append(help);
-    for(const [part,[d,e,selector,mdi]] of Object.entries(parts)){
-      const sub=group(design,'part_'+part,tr(d,e),mdi);
-      const fields=Object.entries(properties).map(([k,[dk,en]])=>{
-        const text=k.endsWith('color')||k==='font-family';
-        const opacity=k==='opacity',weight=k==='font-weight';
-        return [k,tr(dk,en),text?{text:{}}:{number:{mode:'box',min:weight?100:0,max:opacity?100:weight?900:1600,step:weight?100:1,...(weight?{}:{unit_of_measurement:opacity?'%':'px'})}}];
+    const general=group(this.ui,'general',tr('Varmepumpe','Heat pump'),'air-conditioner');
+    form(general,{entity:this.c.entity,language:this.c.language},[
+      ['entity',tr('Vælg varmepumpe','Choose heat pump'),{entity:{domain:'climate'}}],
+      ['language',tr('Sprog','Language'),{select:{options:[{label:'Dansk',value:'da'},{label:'English',value:'en'}]}}]
+    ],v=>update({entity:v.entity,language:v.language},true));
+    const appearance=group(this.ui,'sensor_design',tr('Sensorvisning og knapstørrelse','Sensor design and button size'),'view-dashboard-outline');
+    const designs=sensorDesigns.map((pair,i)=>({label:(i+1)+' · '+pair[da?0:1],value:String(i+1)}));
+    const size=this.c.design?.plus?.width??this.c.design?.minus?.width??50;
+    form(appearance,{sensor_design:String(designNumber(this.c))},[
+      ['sensor_design',tr('Temperatur og fugt','Temperature and humidity'),{select:{mode:'dropdown',options:designs}}]
+    ],v=>update({sensor_design:Number(v.sensor_design)||6}));
+    form(appearance,{size},[['size',tr('Størrelse på begge ± knapper','Size of both ± buttons'),{number:{min:30,max:80,step:1,mode:'box',unit_of_measurement:'px'}}]],v=>{
+      const design={...this.c.design};
+      const n=Number(v.size)||50;
+      for(const k of ['minus','plus'])design[k]={...design[k],width:n,height:n};
+      update({design});
+    });
+
+    const list=this.c.rooms||[],root=group(this.ui,'rooms',tr('Rum','Rooms')+' · '+list.length+'/12');
+    const advanced=group(this.ui,'advanced',tr('Avanceret udseende','Advanced appearance'),'tune');
+    const areas=[
+      ['base',tr('Kort og varmepumpe','Card and heat pump'),'card-outline',['card','stage']],
+      ['buttons',tr('Temperaturbjælke og knapper','Temperature bar and buttons'),'thermometer',['bar','mode','target','minus','plus','power']],
+      ['menus',tr('Dropdowns og menuer','Dropdowns and menus'),'menu-down',['strip','drop','title','value','menu','choice','selected',...optionGroups.map(g=>g[0])]],
+      ['tiles',tr('Sensorer','Sensors'),'home-thermometer-outline',['grid','room','name','temp','hum']]
+    ];
+    const buckets=[
+      [tr('Størrelse og form','Size and shape'),['height','width','min-height','border-radius']],
+      [tr('Afstand og margener','Spacing and margins'),['gap','margin-top','margin-bottom','margin-inline','padding-block','padding-inline']],
+      [tr('Tekst og ikoner','Text and icons'),['font-size','--icon','font-weight','font-family']],
+      [tr('Farver og opacitet','Colours and opacity'),['color','icon-color','background-color','opacity']]
+    ];
+    const lazy=(el,fn)=>{
+      let done=false;
+      const load=()=>{if(!done&&el.open){done=true;fn()}};
+      el.addEventListener('toggle',load);load();
+    };
+    for(const [key,title,mdi,ids] of areas){
+      const area=group(advanced,'area_'+key,title,mdi);
+      lazy(area,()=>{
+        for(const part of ids){
+          const [dk,en,,glyph]=parts[part];
+          const sub=group(area,'part_'+part,tr(dk,en),glyph);
+          lazy(sub,()=>{
+            for(const [name,props] of buckets){
+              const slot=group(sub,part+'_'+props[0],name,'tune-variant');
+              lazy(slot,()=>{
+                const fields=props.map(k=>{
+                  const [d,e]=properties[k],text=k.endsWith('color')||k==='font-family';
+                  const opacity=k==='opacity',weight=k==='font-weight';
+                  return [k,tr(d,e),text?{text:{}}:{number:{mode:'box',min:weight?100:0,max:opacity?100:weight?900:1600,step:weight?100:1,...(weight?{}:{unit_of_measurement:opacity?'%':'px'})}}];
+                });
+                const data=Object.fromEntries(props.map(k=>[k,this.c.design?.[part]?.[k]]));
+                form(slot,data,fields,v=>{
+                  const next={...this.c.design?.[part]};
+                  for(const k of props){
+                    if(v[k]==null||v[k]==='')delete next[k];else next[k]=v[k];
+                  }
+                  update({design:{...this.c.design,[part]:next}});
+                });
+              });
+            }
+            const reset=document.createElement('button');
+            reset.type='button';reset.textContent=tr('Nulstil element','Reset element');
+            reset.onclick=()=>{const design={...this.c.design};delete design[part];update({design},true)};
+            sub.append(reset);
+          });
+        }
       });
-      const load=()=>{
-        if(sub.querySelector('ha-form'))return;
-        form(sub,this.c.design?.[part],fields,v=>update({design:{...this.c.design,[part]:v}}));
-        const reset=document.createElement('button');
-        reset.type='button';reset.textContent=tr('Nulstil element','Reset element');
-        reset.onclick=()=>{const design={...this.c.design};delete design[part];update({design},true)};
-        sub.append(reset);
-      };
-      sub.addEventListener('toggle',()=>{if(sub.open)load()});
-      if(sub.open)load();
     }
-    form(group(this,'menu_icons',tr('Dropdown-ikoner','Dropdown icons')),this.c.menu_icons,optionGroups.map(([k,d,e])=>[k,tr(d,e),{icon:{}}]),menu_icons=>update({menu_icons}));
-    const animation=group(this.ui,'animation',tr('Varmepumpens animation','Heat pump animation'));
+    form(group(advanced,'menu_icons',tr('Dropdown-ikoner','Dropdown icons')),this.c.menu_icons,optionGroups.map(([k,d,e])=>[k,tr(d,e),{icon:{}}]),menu_icons=>update({menu_icons}));
+    const camera=group(general,'camera',tr('Kamera og billede','Camera and image'),'camera-outline');
+    form(camera,{camera_image:this.c.camera_image,image:this.c.image},[['camera_image',tr('Kamera','Camera'),{entity:{domain:'camera'}}],['image',tr('Reservebillede','Fallback image')]],v=>update({camera_image:v.camera_image,image:v.image}));
+    const animation=general;
     form(animation,{animation:String(this.c.animation||4)},[['animation',tr('Visning','Display'),{select:{mode:'dropdown',options:animations.map((pair,i)=>({label:(i<5?(i+1)+' · ':'')+pair[da?0:1],value:String(i+1)}))}}]],v=>update({animation:Number(v.animation)||4}));
     const motionOptions=[
       ['system',tr('Når tændt · følg systemets bevægelsesvalg','When on · respect reduced motion')],
@@ -508,17 +685,37 @@ class ClimateEditor extends HTMLElement{
       const g=group(controls,k,k==='swing_mode'&&!choices(attrs,'swing_horizontal_mode').length?tr('Sving','Swing'):tr(d,e));
       toggles(g,[[k,tr('Vis dropdown','Show dropdown')],...values.map(v=>[optionKey(k,v),optionText(v,k)])]);
     }
-    form(group(this.ui,'style',tr('Udseende og afstand','Style and spacing')),this.c.style,styleFields,style=>update({style}));
-    form(group(this.ui,'icons',tr('Tilstande · mdi: eller /local/','Modes · mdi: or /local/')),this.c.icons,Object.entries(modes).map(([k,m])=>[k,m[da?0:1]]),icons=>update({icons}));
-    const list=this.c.rooms||[],root=group(this.ui,'rooms',tr('Rum','Rooms')+' · '+list.length+'/12');
+    const styleGroup=group(advanced,'style',tr('Fælles stil','Shared style'));
+    for(const [key,title,indices] of [
+      ['colours',tr('Farver','Colours'),[0,1,2,9,10,11]],
+      ['fonts',tr('Tekst og ikoner','Text and icons'),[3,4,7,12,13]],
+      ['spacing',tr('Afstand og hjørner','Spacing and corners'),[5,6,8]]
+    ]){
+      const fields=indices.map(i=>styleFields[i]);
+      const data=Object.fromEntries(fields.map(([k])=>[k,this.c.style?.[k]]));
+      form(group(styleGroup,key,title),data,fields,v=>{
+        const style={...this.c.style};
+        for(const [k] of fields)style[k]=v[k];
+        update({style});
+      });
+    }
+    form(group(general,'icons',tr('Tilstande · mdi: eller /local/','Modes · mdi: or /local/')),this.c.icons,Object.entries(modes).map(([k,m])=>[k,m[da?0:1]]),icons=>update({icons}));
+
     const action=(parent,label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;parent.append(b)};
     list.forEach((r,i)=>{
       const g=group(root,'r'+i,r.name||'#'+(i+1));
       const change=patch=>update({rooms:this.c.rooms.map((v,j)=>j===i?{...v,...patch}:v)});
-      form(g,r,[['name',tr('Navn','Name')],['icon',tr('Ikon eller billede','Icon or image')],['temperature',tr('Temperatur','Temperature'),{entity:{domain:'sensor'}}],['humidity',tr('Fugt','Humidity'),{entity:{domain:'sensor'}}]],v=>{change({temperature:v.temperature,humidity:v.humidity,icon:v.icon,name:v.name});g.firstChild.lastChild.textContent=v.name||'#'+(i+1)});
+      form(g,r,[['name',tr('Navn','Name')],['temperature',tr('Temperatur','Temperature'),{entity:{domain:'sensor'}}],['humidity',tr('Fugt','Humidity'),{entity:{domain:'sensor'}}]],v=>{change({temperature:v.temperature,humidity:v.humidity,name:v.name});g.firstChild.lastChild.textContent=v.name||'#'+(i+1)});
+      const roomIcons=group(g,'symbols'+i,tr('Rumikon','Room icon'),'shape-outline');
+      form(roomIcons,{symbol:String(r.symbol??-1),icon:r.icon},[
+        ['symbol',tr('Illustration','Illustration'),{select:{mode:'dropdown',options:[{label:'Auto',value:'-1'},...symbols.map((t,j)=>({value:String(j),label:t.split('|')[da?0:1]}))]}}],
+        ['icon',tr('Eget ikon eller billede (tilsidesætter illustration)','Custom icon or image (overrides illustration)')]
+      ],v=>change({symbol:Number(v.symbol??-1),icon:v.icon}));
       form(group(g,'s'+i,tr('Udseende','Style')),r.style,styleFields.slice(7),style=>change({style}));
       action(g,tr('Fjern rum','Remove room'),()=>update({rooms:this.c.rooms.filter((_,j)=>j!==i)},true));
     });
+    general.append(camera);
+    this.ui.append(advanced);
     if(list.length<12)action(root,tr('+ Tilføj rum','+ Add room'),()=>update({rooms:[...(this.c.rooms||[]),{}]},true));
   }
 }
