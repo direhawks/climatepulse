@@ -4,29 +4,36 @@ from playwright.sync_api import sync_playwright
 with sync_playwright() as pw:
     browser=pw.chromium.launch()
     p=browser.new_page(viewport={'width':560,'height':650})
+    p.set_default_timeout(3000)
+    p.on('pageerror',lambda e: print(e))
     p.set_content('<style>body{margin:0}climatepulse-card{display:block}</style><climatepulse-card></climatepulse-card>')
     p.add_script_tag(path='src/climatepulse-card.js')
     p.evaluate("""()=>{
       const card=document.querySelector('climatepulse-card');
       window.render=(n,mode='heat')=>{
-        const states={'climate.demo':{state:mode,attributes:{temperature:21}}};
+        const states={'climate.demo':{state:mode,attributes:{temperature:21,hvac_modes:['heat','cool','off'],fan_modes:['Auto','Low','Medium-Low','Medium','Medium-High','High'],fan_mode:'Medium',swing_modes:['Auto','Top','Mid-top','Middle','Mid-bottom','Bottom','Swing'],swing_mode:'Mid-top',preset_modes:['None','Quiet','Powerful','+8/15°C'],preset_mode:'None'}}};
         const rooms=Array.from({length:n},(_,i)=>{
           states['sensor.t'+i]={state:String(20+i*.5)};
           states['sensor.h'+i]={state:String(48-i)};
-          return {name:['Studio','Library','Hall','Kitchen'][i]||'Zone '+i,temperature:'sensor.t'+i,humidity:'sensor.h'+i};
+          return {name:['Studio','Library','Hall','Kitchen','Patio'][i]||'Zone '+i,temperature:'sensor.t'+i,humidity:'sensor.h'+i};
         });
         card.setConfig({entity:'climate.demo',rooms:[{},...rooms],icons:{dry:'mdi:water'}});
         card.hass={states,language:'en'};
       };
       addEventListener('hass-more-info',e=>window.last=e.detail.entityId);
-      render(4);
+      render(5);
     }""")
     if 'shot' in sys.argv:
         p.add_style_tag(content='ha-icon{display:inline-block}')
         p.evaluate("""()=>{for(const el of document.querySelector('climatepulse-card').shadowRoot.querySelectorAll('ha-icon')){
-        el.innerHTML='<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="'+(el.closest('.pump')?'M12 2C14 9 21 9 20 15A8 8 0 0 1 4 15Q4 11 8 8L9 12Z':'M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0M12 10v9')+'"/></svg>'}}""")
+        const icons={'mdi:fan':'M12 12Q5 1 13 2T12 12Q23 5 22 13T12 12Q19 23 11 22T12 12Q1 19 2 11T12 12','mdi:air-conditioner':'M3 5h18v5H3zM6 14l-2 5M12 14v7M18 14l2 5','mdi:format-list-bulleted':'M6 7h15M6 12h15M6 17h15M3 7h.1M3 12h.1M3 17h.1'};
+        el.innerHTML='<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="'+(icons[el.getAttribute('icon')]||(el.closest('.pump')?'M12 2C14 9 21 9 20 15A8 8 0 0 1 4 15Q4 11 8 8L9 12Z':'M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0M12 10v9'))+'"/></svg>'}}""")
         p.locator('climatepulse-card').screenshot(path='assets/preview.png')
     if 'logic' in sys.argv:
+        for key,count in [('fan_mode',6),('swing_mode',7),('preset_mode',4)]:
+            p.locator(f'[data-menu="{key}"]').click()
+            assert p.locator('dialog .choice').count()==count
+            p.keyboard.press('Escape')
         for mode,expected in [('cool','Cool'),('dry','Dry'),('fan_only','Fan'),('off','Off'),('unavailable','Unavailable')]:
             p.evaluate('m=>render(15,m)',mode)
             assert p.locator('.unit').inner_text()==expected
@@ -47,4 +54,50 @@ with sync_playwright() as pw:
         p.get_by_text('Rum · 0/12').click()
         for i in range(12): p.get_by_text('+ Tilføj rum').click()
         assert p.get_by_text('+ Tilføj rum').count()==0
+    p.evaluate("""()=>{
+        const card=document.querySelector('climatepulse-card');
+        window.calls=[];
+        const a={temperature:20,min_temp:17,max_temp:25,target_temp_step:0.5,
+          hvac_modes:['heat','cool','dry','auto','off'],fan_modes:['auto','low','high'],fan_mode:'low',
+          swing_modes:['on','off'],swing_mode:'on',preset_modes:['normal','eco'],preset_mode:'eco'};
+        window.pump=(state,extra={})=>card.hass={states:{'climate.demo':{state,attributes:{...a,...extra}}},
+          callService:async(...args)=>calls.push(args)};
+        card.setConfig({entity:'climate.demo',controls:{dry:false,auto:false}});
+        pump('heat');
+    }""")
+    assert p.locator('.drop').count()==3
+    assert p.locator('.rotor').count()==3
+    p.locator('.unit').click()
+    assert p.locator('dialog button').count()==2
+    p.keyboard.press('Escape')
+    for cmd,v,service,val in [('step','1','temperature',20.5),('hvac_mode','cool','hvac_mode','cool'),
+                              ('fan_mode','high','fan_mode','high'),('swing_mode','off','swing_mode','off'),
+                              ('preset_mode','normal','preset_mode','normal'),('power','off','hvac_mode','off')]:
+        if cmd not in ('step','power'):
+            p.locator(f'[data-menu="{cmd}"]').click()
+        p.locator(f'[data-command="{cmd}"][data-value="{v}"]').click()
+        assert p.evaluate('calls.at(-1)')==['climate','set_'+service,{'entity_id':'climate.demo',service:val}]
+    p.evaluate("pump('heat',{swing_horizontal_modes:['left','right'],temperature:25})")
+    assert p.locator('.drop').count()==4
+    assert p.locator('[data-command=step][data-value="1"]').is_disabled()
+    p.locator('[data-menu=swing_horizontal_mode]').click()
+    p.locator('[data-command=swing_horizontal_mode][data-value=left]').click()
+    assert p.evaluate('calls.at(-1)[1]')=='set_swing_horizontal_mode'
+    p.evaluate("pump('unavailable')")
+    assert p.locator('[data-command]:enabled').count()==0
+    p.evaluate("pump('heat')")
+    for width in [280,320,375,420,540,990]:
+        p.set_viewport_size({'width':width,'height':750})
+        for controls in [{},{'power':False},{'mode':False},{'mode':False,'power':False}]:
+            p.evaluate("controls=>document.querySelector('climatepulse-card').setConfig({entity:'climate.demo',controls})",controls)
+            box=p.locator('.setpoint').bounding_box()
+            assert abs(box['x']+box['width']/2-width/2)<1
+    p.evaluate('''()=>{
+      const el=document.querySelector('climatepulse-card');
+      el.setConfig({entity:'climate.demo',design:{bar:{height:88},drop:{height:75},target:{'font-size':26},plus:{width:50}},controls:{preset_mode:false}});
+    }''')
+    assert p.locator('header').bounding_box()['height']==88
+    assert p.locator('.drop').count()==2 and p.locator('.drop').first.bounding_box()['height']==75
+    assert p.locator('.setpoint strong').evaluate('e=>getComputedStyle(e).fontSize')=='26px'
+    assert p.locator('[data-value="1"]').bounding_box()['width']==50
     browser.close()
