@@ -86,14 +86,14 @@ with sync_playwright() as pw:
             const value=measured(find(part[2]),prop);
             return value!=='' && value!=null && !Number.isNaN(value);
           })))''')
-        p.locator('details[data-key=sensor_design] summary').click()
+        p.locator('details[data-key=sensor_design] > summary').click()
         fields=p.locator('details[data-key=sensor_design] ha-form')
         def change(field,data):
             field.evaluate("(f,v)=>f.dispatchEvent(new CustomEvent('value-changed',{detail:{value:{...f.data,...v}}}))",data)
         editor=p.locator('climatepulse-editor')
         assert fields.first.evaluate("f=>f.data.family")=='compact'
         assert fields.nth(1).evaluate("f=>f.schema[0].selector.select.options.length===10 && f.data.compact==='1'")
-        assert fields.last.evaluate('f=>f.data.size')==50
+        assert p.locator('section > details').count()==5
         change(fields.nth(1),{'compact':'5'})
         assert editor.evaluate('e=>e.c.compact')==5
         change(fields.first,{'family':'classic'})
@@ -101,42 +101,77 @@ with sync_playwright() as pw:
         change(fields.nth(1),{'sensor_design':'10'})
         assert editor.evaluate('e=>e.c.sensor_design===10 && e.c.compact===0')
         change(fields.first,{'family':'compact'})
-        assert p.locator('details[data-key=part_plus]').count()==0
-        for key in ['advanced','area_buttons','part_plus','plus_height']:
-            p.locator(f'details[data-key={key}] > summary').click()
-        p.locator('details[data-key=plus_height] ha-form').wait_for(state='attached')
-        sizing=p.locator('details[data-key=plus_height] ha-form')
-        assert sizing.evaluate('f=>f.data.width===50&&f.data.height===50')
-        change(sizing,{'width':56})
-        assert editor.evaluate("e=>e.c.design.plus")=={'width':56}
-        change(sizing,{'width':None})
-        assert editor.evaluate("e=>e.c.design.plus")=={}
-        p.wait_for_function("document.querySelector('climatepulse-editor').shadowRoot.querySelector('[data-key=plus_height] ha-form').data.width===50")
-        for key in ['part_target','target_font-size','target_gap']:
-            p.locator(f'details[data-key={key}] > summary').click()
-        font=p.locator('details[data-key=target_font-size] ha-form')
-        assert font.evaluate("f=>f.data['font-size']") == 24
-        assert p.locator('details[data-key=target_gap] ha-form').evaluate("f=>f.data['margin-top']") == 0
-        change(font,{'font-size':28})
-        assert editor.evaluate("e=>e.c.design.target")=={'font-size':28}
-        p.locator('details[data-key=style] > summary').click()
-        for key in ['fonts','colours','spacing','menu_icons']:
-            p.locator(f'details[data-key={key}] > summary').click()
-            f=p.locator(f'details[data-key={key}] > ha-form')
-            p.wait_for_function("(key)=>Object.keys(document.querySelector('climatepulse-editor').shadowRoot.querySelector('[data-key='+key+'] > ha-form').data).length",arg=key)
-            assert f.evaluate("f=>f.schema.every(k=>f.data[k.name]!=null && f.data[k.name]!=='')"),key
-        change(p.locator('details[data-key=fonts] > ha-form'),{'hs':16})
-        assert editor.evaluate("e=>e.c.style")=={'hs':16}
+        assert p.locator('input[type=number]').count()==0
+        editor.evaluate("""e=>{
+            const card=document.querySelector('climatepulse-card');
+            e.addEventListener('config-changed',ev=>card.setConfig(ev.detail.config));
+            e.hass={...card.h,language:'da'};
+            e.setConfig({entity:'climate.demo',language:'da',compact:1,style:{hs:16},design:{bar:{'margin-top':4}}});
+        }""")
+        def expand(key):
+            row=p.locator(f'details[data-key={key}]')
+            if not row.evaluate("e=>e.open"):
+                p.locator(f'details[data-key={key}] > summary').click()
+        expand('sensor_design')
+        expand('quick')
+        pick=p.locator('[data-key=quick] select')
+        pick.select_option('steps')
+        sliders=p.locator('[data-key=quick] input')
+        assert sliders.evaluate_all("els=>els.every(e=>e.value==='50') && els.length===2")
+        sliders.first.fill('46')
+        sliders.last.fill('54')
+        assert editor.evaluate('e=>e.c.sizes.steps')=={'height':46,'width':54}
+        for button in p.locator('.setpoint .key').all():
+            bounds=button.bounding_box()
+            assert abs(bounds['width']-54)<1 and abs(bounds['height']-46)<1
+        p.locator('[data-key=quick] button').click()
+        assert editor.evaluate("e=>!e.c.sizes.steps && e.c.design.bar['margin-top']===4 && e.c.style.hs===16")
+        expand('fine')
+        p.locator('[data-key=fine] select').select_option('target')
+        p.locator('[data-key=fine] input').first.fill('28')
+        assert editor.evaluate('e=>e.c.design.target')=={'font-size':28}
+        expand('colours')
+        p.wait_for_function("document.querySelector('climatepulse-editor').shadowRoot.querySelectorAll('section > details[open]').length===1")
+        def colour(locator):
+            locator.evaluate("el=>{el.value='#ffaf50';el.dispatchEvent(new Event('input'))}")
+        colour(p.locator('[data-key=colours] input[type=color]').nth(1))
+        assert editor.evaluate('e=>e.c.design.temp.color')=='#ffaf50'
+        p.locator('[data-key=colours] .swatch button').nth(1).click()
+        assert editor.evaluate('e=>!e.c.design.temp && e.c.style.hs===16')
+        expand('controls')
+        expand('menu_icons')
+        p.wait_for_function("document.querySelector('climatepulse-editor').shadowRoot.querySelector('[data-key=menu_icons] ha-form').data.swing_mode==='mdi:swap-vertical'")
         p.get_by_text('Rum · 0/12').click()
         for i in range(12): p.get_by_text('+ Tilføj rum').click()
         assert p.get_by_text('+ Tilføj rum').count()==0
         for key in ['r0','s0']:
             p.locator(f'details[data-key={key}] > summary').click()
-        per_room=p.locator('details[data-key=s0] ha-form')
-        p.wait_for_function("document.querySelector('climatepulse-editor').shadowRoot.querySelector('[data-key=s0] ha-form').data.hs===16")
-        assert per_room.evaluate('f=>f.data.hs')==16
-        change(per_room,{'ts':19})
-        assert editor.evaluate("e=>e.c.rooms[0].style")=={'ts':19}
+        colour(p.locator('[data-key=s0] input[type=color]').first)
+        assert editor.evaluate('e=>e.c.rooms[0].style')=={'tc':'#ffaf50'}
+        editor.evaluate('e=>e.remove()')
+        p.evaluate('''()=>{
+            const card=document.querySelector('climatepulse-card');
+            for(const compact of [false,true])for(let n=1;n<=10;n++){
+                render(5,'heat',compact?undefined:n,compact?n:undefined);
+                card.setConfig({...card.c,sizes:{room:{width:148,height:84},steps:{width:44,height:46},drop:{width:140,height:42}}});
+                const panel=card.shadowRoot.querySelector('.panel');
+                if(panel.scrollWidth>panel.clientWidth+1 || panel.querySelectorAll('.room').length!==5)
+                    throw Error('Scaled layout '+[compact,n]);
+            }
+        }''')
+        p.evaluate("""()=>{
+          const card=document.querySelector('climatepulse-card');
+          render(5);
+          window.resizeDemo=(width,height)=>{
+            card.setConfig({...card.c,sizes:{room:{width,height},drop:{width:130,height:42}}});
+          };
+        }""")
+        for width in [360,440,600]:
+            p.set_viewport_size({'width':width,'height':750})
+            p.evaluate('resizeDemo(100,70)')
+            assert p.locator('.room').count()==5
+            assert p.locator('.room').evaluate_all("els=>els.every(e=>Math.abs(e.getBoundingClientRect().height-70)<1 && e.scrollHeight<=e.clientHeight+1)")
+            assert p.locator('.panel').evaluate('e=>e.scrollWidth<=e.clientWidth')
     p.evaluate("""()=>{
         const card=document.querySelector('climatepulse-card');
         window.calls=[];

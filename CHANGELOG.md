@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0
+
+- ClimatePulse 1.2.0 simplifies the editor into five collapsible sections.
+- Adjust width and height with sliders. Text and icons scale to fit. Fine-tune typography and spacing separately.
+- Pick colours visually, adjust opacity and reset individual colours. Room-specific colours override shared colours.
+- Preserve existing YAML settings and all twenty layouts.
+
 ## 1.1.0
 
 - ClimatePulse 1.1.0 introduces ten compact layouts. Compact 1 is the new default, with centred 50 px temperature controls.
