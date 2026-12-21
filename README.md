@@ -17,21 +17,23 @@ For manual installation, copy [climatepulse-card.js](https://github.com/direhawk
 The editor starts with five collapsed sections.
 
 - **Heat pump** selects the entity, language, animation and motion. The default fans follow the mode, even in standby. Choose active operation only, a still image or a camera here. Mode icons accept MDI names or local images.
-- **Sensor design and button size** offers ten layouts. Design 6 (Water level) shows relative humidity as a water level. Both temperature buttons default to 50 × 50 px. Saved overrides take priority.
+- **Sensor design and button size** offers **Compact** and **Original** under **Card layout**, with ten designs each. Compact 1 (Low water level) is the default. At 560 px wide with five rooms it measures 359 px tall, down from 477 px for Original 6. Height varies with card width, controls and room count. Both temperature buttons default to 50 × 50 px. Saved overrides take priority.
 - **Rooms** pairs sensors and suggests illustrations from room names. Choose your own icon under **Room icon**. Tap either value for details or hold a tile for humidity. Empty rooms disappear.
 - **Dashboard buttons** shows or hides controls and individual options supported by your device.
-- **Advanced appearance** groups dimensions, spacing, typography and colours by element. Clear individual fields or reset the element to restore defaults.
+- **Advanced appearance** groups dimensions, spacing, typography and colours by element. Style fields show current values from the matching card preview. Hidden elements use a temporary sample at the preview or editor width. Only edits are saved, so automatic dimensions can still adapt to the dashboard. Clear a field or reset an element to restore defaults.
 
 ```yaml
 type: custom:climatepulse-card
 entity: climate.example
 animation: 4
-sensor_design: 6
+compact: 1
 rooms:
   - name: Studio
     temperature: sensor.studio_temperature
     humidity: sensor.studio_humidity
 ```
+
+Use `compact: 1` through `compact: 10` to choose a compact layout. For the original designs, set `compact: 0` and choose `sensor_design: 1` through `sensor_design: 10`. Cards that already specify `sensor_design` without `compact` retain their original selection. Pump animations are independent of card layout.
 
 ## Development
 

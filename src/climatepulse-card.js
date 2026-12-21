@@ -1,4 +1,4 @@
-// ClimatePulse 1.0.2
+// ClimatePulse 1.1.0
 const modes = {
   heat:['Varme','Heat','fire','#ffad60'],
   cool:['Køl','Cool','snowflake','#71ceff'],
@@ -162,6 +162,18 @@ function roomPic(j,d,index){
  const content=rich?art[j].replaceAll('"A"','"url(#'+id+'a)"').replaceAll('"B"','"url(#'+id+'b)"'):'<path d="'+line[j]+'" fill="none" stroke="'+(gold?'url(#'+id+'g)':'currentColor')+'" stroke-width="'+(gold?3.1:2.8)+'" stroke-linecap="round" stroke-linejoin="round"/>';
  return '<svg viewBox="0 0 48 48" class="'+(rich?'art':'')+'" aria-hidden="true">'+defs+'<g stroke-linecap="round" stroke-linejoin="round">'+content+'</g></svg>';
 }
+const compactDesigns=[
+ ['Lavt vandspejl','Low water level'],['Fugtringe','Humidity rings'],['Messing','Brass'],
+ ['Temperaturzoner','Temperature zones'],['Sidepanel','Side panel'],['Buemålere','Arc gauges'],
+ ['Tal på række','Minimal readings'],['Glas','Glass'],['Rum i midten','Rooms in the middle'],['Nordlys','Northern lights']
+];
+function layoutNumber(c){
+  // Keep explicit sensor selections from 1.0.2.
+  if(c.compact==null&&c.sensor_design!=null)return 0;
+  const n=Number(c.compact);
+  return Number.isInteger(n)&&n>=0&&n<=10?n:1;
+}
+const currentCards=new Set();
 const sensorDesigns=[
  ['Rum i farver','Colourful rooms'],['Fugtringe','Humidity rings'],['Børstet messing','Brushed brass'],
  ['Varme og kulde','Warm and cool'],['Fugt på linje','Humidity bars'],['Vandspejl','Water level'],
@@ -185,7 +197,7 @@ function numeric(s){
   const raw=String(s?.state??'').trim();
   return raw!==''&&Number.isFinite(Number(raw))?Number(raw):null;
 }
-function tileMarkup(r,i,d,h,lang,btn){
+function tileMarkup(r,i,d,h,lang,btn,layout){
   const primary=r.temperature||r.humidity;
   const label=r.name||h[primary]?.attributes?.friendly_name||primary;
   const j=roomSymbol(r,label),t=h[r.temperature],humidity=h[r.humidity];
@@ -209,6 +221,13 @@ function tileMarkup(r,i,d,h,lang,btn){
   if(d===7)body=pic+hot+name+wet;
   if(d===8&&raw!==null)body=pic+name+dial+wet;
   if(d===9)body=pic+name+(raw===null?'':track)+hot+wet;
+  if(layout){
+    const row='<span class="top name">'+pic+'<span>'+escapeHTML(label)+'</span></span>';
+    if([3,4,8,10].includes(layout))body=row+hot+wet+(layout===4?track:'');
+    if([5,9].includes(layout))body=row+hot+track+wet;
+    if(layout===6)body=row+(raw===null?hot:dial)+wet;
+    if(layout===7)body=row+hot+wet;
+  }
   return '<div class="tile room" style="--tone:'+tones[(j<0?i:j)%5]+';--heat:'+heat+';--rh:'+level+'%;--pct:'+pct+'%">'+body+'</div>';
 }
 
@@ -250,7 +269,13 @@ function applyDesign(root,c){
     for(const el of root.querySelectorAll(parts[part][2])){
       for(const [prop,val] of Object.entries(values)){
         if(!Object.hasOwn(properties,prop)||val==null||val==='')continue;
-        if(prop==='icon-color'){
+        if(prop==='--icon'&&Number.isFinite(+val)){
+          el.style.setProperty('--icon',val+'px');
+          for(const node of el.querySelectorAll('.pic,.pic svg,ha-icon,.pic img')){
+            node.style.width=node.style.height=val+'px';
+            node.style.setProperty('--mdc-icon-size',val+'px');
+          }
+        }else if(prop==='icon-color'){
           if(CSS.supports('color',val))el.querySelectorAll('ha-icon,svg:not(.arrow)').forEach(x=>x.style.color=val);
         }else if(['font-family','color','background-color'].includes(prop)){
           if(CSS.supports(prop,val))el.style.setProperty(prop,val);
@@ -364,8 +389,127 @@ dialog::backdrop{background:#03060a66}
 .stage[data-motion=still] .particle,.drops[style*="none"] .particle{display:none;animation:none!important}
 .active .vaneFlow{animation:vaneFlow var(--speed) ease-out infinite}
 @keyframes vaneFlow{0%{opacity:0;transform:translateY(-4px)}35%{opacity:.65}100%{opacity:0;transform:translateY(25px)}}
-.flap{transform-origin:300px 140px;transform:scaleY(.21);transition:transform .65s ease}.blade{transform-box:fill-box;transform-origin:center;transform:skewX(var(--tilt));transition:transform .5s}.active .flap{transform:scaleY(var(--angle))}.active.swing .flap{animation:swing 4.8s ease-in-out infinite alternate}.active.side .blade{animation:side 3.2s ease-in-out infinite alternate}.active .rotor{animation:spin var(--speed) linear infinite;transform-box:fill-box;transform-origin:center}.flow,.rotor,.glow,.beam,.meter,.rings{opacity:0;transition:opacity .5s}.active .flow,.active .glow,.active .beam,.active .meter,.active .rings{opacity:1}.active .rotor{opacity:.6}.active .jet{animation:jet var(--speed) linear infinite;stroke-dasharray:16 32}.active .particle{animation:fall calc(var(--speed)*1.7) ease-out infinite both}.active .glow{animation:glow 2.8s ease-in-out infinite alternate}.beam{transform-origin:300px 142px}.active .beam{animation:sweep calc(var(--speed)*3) ease-in-out infinite alternate}.active .pulse{animation:pulse calc(var(--speed)*2.1) ease-out infinite both;transform-origin:300px 135px}.paused *{animation-play-state:paused!important}.off .flap{transform:scaleY(1.05);transform-origin:300px 126px}.active .strip{animation:scan calc(var(--speed)*2.8) linear infinite;stroke-dasharray:55 365}
+.flap{transform-origin:300px 140px;transform:scaleY(.21);transition:transform .65s ease}.blade{transform-box:fill-box;transform-origin:center;transform:skewX(var(--tilt));transition:transform .5s}.active .flap{transform:scaleY(var(--angle))}.active.swing .flap{animation:swing 4.8s ease-in-out infinite alternate}.active.side .blade{animation:side 3.2s ease-in-out infinite alternate}.active .rotor{animation:spin var(--speed) linear infinite;transform-box:fill-box;transform-origin:center}.flow,.rotor,.glow,.beam,.stage .meter,.rings{opacity:0;transition:opacity .5s}.active .flow,.active .glow,.active .beam,.active .meter,.active .rings{opacity:1}.active .rotor{opacity:.6}.active .jet{animation:jet var(--speed) linear infinite;stroke-dasharray:16 32}.active .particle{animation:fall calc(var(--speed)*1.7) ease-out infinite both}.active .glow{animation:glow 2.8s ease-in-out infinite alternate}.beam{transform-origin:300px 142px}.active .beam{animation:sweep calc(var(--speed)*3) ease-in-out infinite alternate}.active .pulse{animation:pulse calc(var(--speed)*2.1) ease-out infinite both;transform-origin:300px 135px}.paused *{animation-play-state:paused!important}.off .flap{transform:scaleY(1.05);transform-origin:300px 126px}.active .strip{animation:scan calc(var(--speed)*2.8) linear infinite;stroke-dasharray:55 365}
 @keyframes swing{from{transform:scaleY(.16)}to{transform:scaleY(.95)}}@keyframes side{from{transform:skewX(-35deg)}to{transform:skewX(35deg)}}@keyframes spin{to{transform:rotate(360deg)}}@keyframes jet{to{stroke-dashoffset:-96}}@keyframes fall{0%{opacity:0;transform:translate(0,0)}20%{opacity:.9}100%{opacity:0;transform:translate(var(--dx),57px)}}@keyframes glow{from{opacity:.22}to{opacity:.95}}@keyframes sweep{from{transform:skewX(-16deg)}to{transform:skewX(16deg)}}@keyframes pulse{from{opacity:.8;transform:scale(.6,.12)}to{opacity:0;transform:scale(1.15,1.3)}}@keyframes scan{to{stroke-dashoffset:-420}}
+.compact{--surface:#202226;--base:#141619;--detail:#292c31;--light:#75e0fa;--pump:25cqw;display:grid;grid-template-columns:100%;grid-template-areas:'pump' 'control' 'menu' 'error' 'rooms';background:var(--base);border-radius:16px;overflow:hidden}
+.compact .body{display:contents}
+.compact .photo{grid-area:pump;width:100%}
+.compact .photo img{height:var(--pump);margin:auto}
+.compact:is(.c5,.c8):not(:has(.dropsBar)){grid-template-columns:100%;grid-template-areas:'pump' 'control' 'error' 'rooms'}
+.compact:is(.c5,.c8):not(:has(.dropsBar)) .stage svg{height:var(--pump)}
+.compact .stage{grid-area:pump;background:radial-gradient(ellipse,#ffffff10,transparent 73%),var(--surface);border-radius:0}
+.compact .stage svg{height:var(--pump);margin:auto}
+.compact header{grid-area:control;padding:5px 10px;background:var(--base)}
+.compact .dropsBar{grid-area:menu;background:var(--surface);padding:5px;gap:4px;border-radius:0}
+.compact .drop{padding:3px;min-height:42px;background:var(--detail);font-size:13px;gap:6px;flex-direction:row}
+.compact .drop ha-icon{color:var(--light);width:var(--icon,19px);height:var(--icon,19px);--mdc-icon-size:var(--icon,19px)}
+.compact .drop small{margin:0}
+.compact .error{grid-area:error}
+.compact .sensors{grid-area:rooms;margin:0;padding:6px;gap:5px;font-size:13px;background:var(--base);border-radius:0}
+.compact .tile{padding:9px 3px;gap:4px;border-radius:11px;flex-basis:85px;text-align:center;justify-content:center;align-items:center}
+.compact .pic,.compact .pic svg{width:20px;height:20px}
+.compact .hot{font-size:20px}
+.compact .name{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px}
+.compact .wet{font-size:13px}
+.compact .unit{padding:6px 9px}
+.c1 .tile{padding-block:12px}
+.c2{--base:#111b20;--surface:#19272e;--detail:#203640;--light:#79e6d6;--pump:23cqw;grid-template-areas:'pump' 'menu' 'control' 'error' 'rooms'}
+.c2 .drop,.c7 .drop{background:none;border-radius:0}
+.c2 .drop+.drop,.c7 .drop+.drop{border-left:1px solid #ffffff20}
+.c2 .meter{width:54px}.c2 .meter .hot{font-size:15px}
+.c3{--pump:24cqw;--base:#1a1816;--surface:#292421;--detail:#332e28;--light:#edc588}
+.c3 .tile{border:1px solid #e6bc8033}
+.c3 .pic{width:25px;height:25px}
+.c3 .key,.c3 .unit{border:1px solid #eac28648;background:#352d24;color:#ffdc9c}
+.c4{--base:#13161e;--surface:#1d212c;--detail:#2b303d;--pump:26cqw}
+.c4 .tile{align-items:flex-start;padding:9px 7px;border-top:2px solid var(--heat)}
+.c4 .track{width:100%;height:3px}
+.c4 .pic{color:var(--heat)}
+.c5{--base:#101c20;--surface:#1b2c31;--light:#78edd9;--detail:#20383c}
+.c5 .tile{background:transparent;border:0;border-radius:0;gap:6px}
+.c5 .tile+.tile{border-left:1px solid #ffffff24}
+.c5 .hot{order:-1;color:#fff}.c5 .track{height:4px;--wet:#7eeed8}
+.c5 .wet{color:#7eeed8}
+.c6{--surface:#202430;--detail:#303446;--light:#cab9ff;--base:#151720;--pump:25cqw}
+.c6 .dial{width:78px}.c6 .dial .hot{font-size:16px}
+.c6 .wet{margin:0}
+.c7{--base:#141619;--surface:#222529;--light:#e9dfd0;--pump:27cqw}
+.c7 .tile{background:transparent;padding-block:10px;border:none;border-radius:0}
+.c7 .tile+.tile{border-left:1px solid #ffffff20}
+.c7 .hot{color:#ffbd70}
+.c7 .pic{display:none}.c7 .name{font-size:14px}
+.c8{--base:#101b30;--surface:#19263c;--detail:#283853;--light:#9cbaff;--pump:24cqw}
+.c8 .tile{border-radius:18px;padding-block:11px}
+.c8 .name{order:2}.c8 .wet{order:1;color:#cee4ff}
+.c8 .pic{border-radius:5px}
+.c9{--base:#181c1d;--surface:#24292c;--detail:#2f363a;--light:#a4deb6;--pump:24cqw;grid-template-areas:'pump' 'rooms' 'control' 'menu' 'error'}
+.c9 .tile{background:var(--surface);padding-block:10px}
+.c9 .hot{color:var(--heat)}
+.c9 .track{background:linear-gradient(90deg,#65caff,#83ebc7,#ffc060,#ff8a7b);height:3px}
+.c9 .track i{display:block;position:absolute;left:var(--pct);width:5px;height:9px;background:white;top:-3px}
+.c9 .track{overflow:visible}
+.c10{--base:#14161f;--surface:#222433;--light:#b8c2ff;--detail:#303245;--pump:26cqw}
+.c10 .tile{background:linear-gradient(180deg,color-mix(in srgb,var(--tone) 15%,#171923),#1b1d27);border-radius:8px}
+.c10 .wet{background:#ffffff0b;border-radius:20px;padding:3px 7px}
+.c10 .name{color:var(--tone)}
+@container(min-width:480px){
+ :is(.c5,.c8){grid-template-columns:64% 36%;grid-template-areas:'pump menu' 'control control' 'error error' 'rooms rooms';--pump:28cqw}
+ :is(.c5,.c8) .dropsBar{flex-direction:column;padding:7px}
+ :is(.c5,.c8) .drop{flex:1 1 36px;justify-content:space-between;padding-inline:12px;min-height:40px}
+ :is(.c5,.c8) .stage{display:grid;align-items:center}
+ :is(.c5,.c8) .stage svg{height:auto}
+ :is(.c5,.c8) .tile{padding-block:14px}
+ .c8{grid-template-columns:36% 64%;grid-template-areas:'menu pump' 'control control' 'error error' 'rooms rooms'}
+}
+@container(max-width:480px){
+ .compact .drop{gap:4px;font-size:12px}
+ .compact .tile{flex-basis:96px}
+ .compact .unit{padding:6px}
+ .compact .drop small{font-size:10px}
+ .compact .sensors{gap:4px}
+ .compact .tile{padding-block:7px}
+}
+@container(max-width:350px){.compact .drop ha-icon{display:none}.compact .tile{flex-basis:80px}}
+.compact .name{flex-direction:row}
+.compact .tile{justify-content:center}
+.c2 .tile,.c6 .tile{padding-block:5px}
+.c2 .meter{width:53px}
+.c6{--pump:24cqw}
+@container(min-width:480px){
+ :is(.c5,.c8) .drop{min-height:45px}
+ :is(.c5,.c8) .tile{padding-block:17px}
+}
+@container(min-width:411px) and (max-width:530px){
+ .compact .tile{flex-basis:75px}
+ .compact .name{font-size:12px;gap:3px}
+ .compact .pic,.compact .pic svg{width:16px;height:16px}
+ .compact .hot{font-size:18px}
+ .compact .tile{padding-inline:1px}
+}
+@container(max-width:410px){
+ .compact .tile{padding-block:10px}
+ .c2 .tile,.c6 .tile{padding-block:5px}
+ .compact .name{font-size:12px}
+ .compact .pic,.compact .pic svg{width:16px;height:16px}
+ .compact .meter{width:47px}
+ .compact .meter .hot{font-size:14px}
+}
+@container(max-width:480px){
+ .compact .stage svg{height:31cqw}
+ .compact header{padding-block:7px}
+}
+@container(min-width:481px) and (max-width:530px){
+ .compact:not(.c5,.c8) .stage svg{height:27cqw}
+ .compact .tile{padding-block:11px}
+ :is(.c5,.c8) .tile{padding-block:20px}
+ .c2 .tile,.c6 .tile{padding-block:5px}
+}
+@container(min-width:660px){
+ .compact .stage svg{height:23cqw}
+ :is(.c5,.c8) .stage svg{height:auto}
+ :is(.c5,.c8) .drop{min-height:54px}
+}
+
 `;
 class ClimatePulse extends HTMLElement{
   constructor(){
@@ -449,7 +593,8 @@ class ClimatePulse extends HTMLElement{
     catch(err){message.textContent=err?.message||'ClimatePulse: '+service}
     finally{this.busy=false}
   }
-  disconnectedCallback(){clearTimeout(this.timer)}
+  connectedCallback(){currentCards.add(this)}
+  disconnectedCallback(){currentCards.delete(this);clearTimeout(this.timer)}
   static getConfigElement(){return document.createElement('climatepulse-editor')}
   static getStubConfig(h){return {entity:Object.keys(h.states).find(k=>k.startsWith('climate.'))||'',rooms:[]}}
   setConfig(config){this.c=config;this.draw()}
@@ -461,8 +606,10 @@ class ClimatePulse extends HTMLElement{
     const lang=da?'da':'en',m=Object.hasOwn(modes,mode)?modes[mode]:['Utilgængelig','Unavailable','alert-circle-outline','#bbb'];
     const label=m[da?0:1];
     const btn=(id,cl,t)=>'<button type="button" class="'+cl+'" data-id="'+escapeHTML(id)+'">'+t+'</button>';
-    const d=designNumber(c);
-    const tiles=rooms(c).map((r,i)=>tileMarkup(r,i,d,h,lang,btn)).join('');
+    const layout=layoutNumber(c);
+    const d=layout?[0,6,2,3,4,1,8,7,10,1,1][layout]:designNumber(c);
+
+    const tiles=rooms(c).map((r,i)=>tileMarkup(r,i,d,h,lang,btn,layout)).join('');
     const media=value=>{
       const raw=value?.media_content_id||value;
       if(typeof raw!=='string')return '';
@@ -485,6 +632,7 @@ class ClimatePulse extends HTMLElement{
     const root=this.shadowRoot;
     if(!root.firstChild)root.innerHTML='<style>'+css+'</style><ha-card><div class="panel"><div class="stage"></div><div class="body"></div><dialog></dialog></div></ha-card>';
     const panel=root.querySelector('.panel'),stage=panel.querySelector('.stage');
+    if(this.lastConfig!==c)panel.className=layout?'panel compact c'+layout:'panel';
     stage.dataset.motion=c.motion||'system';
     stage.hidden=variant===6||!!photo;
     if(!stage.hidden&&this.variant!==variant){
@@ -525,6 +673,10 @@ class ClimatePulse extends HTMLElement{
       if(value!=null&&!/[;{}]|url\s*\(/i.test(value))el.style.setProperty('--'+key,typeof value==='number'?value+'px':value);
     }};
     apply(panel,c);
+    if(layout&&c.style?.bg){
+      panel.style.setProperty('--base','var(--bg)');
+      panel.style.setProperty('--surface','var(--bg)');
+    }
     const grid=panel.querySelector('.grid');
     if(c.style?.gap!=null)grid.style.gap='var(--gap)';
     panel.querySelectorAll('.room').forEach((el,i)=>{
@@ -532,8 +684,7 @@ class ClimatePulse extends HTMLElement{
       apply(el,r);
       if(c.style?.ink)el.style.color=c.style.ink;
       if(c.style?.icon!=null||r.style?.icon!=null){
-        const svg=el.querySelector('.pic svg');
-        if(svg)svg.style.width=svg.style.height='var(--icon)';
+        for(const icon of el.querySelectorAll('.pic,.pic svg'))icon.style.width=icon.style.height='var(--icon)';
       }
       if(c.style?.tile)el.style.background='var(--tile)';
       if(c.style?.radius!=null||r.style?.radius!=null)el.style.borderRadius='var(--radius)';
@@ -545,12 +696,82 @@ class ClimatePulse extends HTMLElement{
     applyDesign(root,c);
   }
 }
+function measured(el,prop){
+  const css=getComputedStyle(el);
+  const ic=el.querySelector('ha-icon,.pic svg,img,svg:not(.arrow)');
+  if(prop==='--icon')return Math.round(ic?.getBoundingClientRect().width||parseFloat(css.getPropertyValue('--icon'))||22);
+  if(prop==='icon-color')return getComputedStyle(ic||el).color;
+  if(prop==='opacity')return Math.round(+css.opacity*100);
+  if(prop==='font-family'||prop.endsWith('color'))return css.getPropertyValue(prop);
+  if(prop==='width'||prop==='height')return Math.round(el.getBoundingClientRect()[prop]);
+  return Math.round(parseFloat(css.getPropertyValue(prop.replace('inline','left').replace('block','top')))||0);
+}
+
 class ClimateEditor extends HTMLElement{
   constructor(){
     super();this.attachShadow({mode:'open'});
     this.shadowRoot.innerHTML='<style>'+editorCSS+'</style><section></section>';
     this.ui=this.shadowRoot.querySelector('section');
   }
+  connectedCallback(){
+    this.observer=new ResizeObserver(()=>this.schedule());
+    this.observer.observe(this);
+    this.schedule();
+  }
+  disconnectedCallback(){
+    this.observer?.disconnect();
+    this.preview=null;
+    cancelAnimationFrame(this.frame);
+  }
+  schedule(){
+    cancelAnimationFrame(this.frame);
+    this.frame=requestAnimationFrame(()=>{
+      if(!this.isConnected)return;
+      for(const f of this.ui.querySelectorAll('ha-form')){
+        if(f.refreshValues&&!f.closest('details:not([open])')&&!f.matches(':focus-within'))f.refreshValues();
+      }
+    });
+  }
+  // Prefer the active preview. For hidden elements, measure a temporary card
+  // with the same styles, without loading a camera or sending HA commands.
+  measure(read){
+    const signature=JSON.stringify(this.c);
+    const live=[...currentCards].reverse().find(card=>card.offsetWidth&&card.c?.entity===this.c.entity&&
+      JSON.stringify(card.c)===signature);
+    if(live!==this.preview){
+      if(this.preview)this.observer?.unobserve(this.preview);
+      this.preview=live;
+      if(live)this.observer?.observe(live);
+    }
+    let sample;
+    const fallback=()=>{
+      if(sample)return sample.shadowRoot;
+      sample=document.createElement('climatepulse-card');
+      sample.inert=true;
+      sample.style.cssText='position:fixed;left:0;top:0;display:block;visibility:hidden;pointer-events:none;width:'+(live?.offsetWidth||this.clientWidth||480)+'px';
+      const a={temperature:20,hvac_modes:['heat','off']};
+      for(const [k] of optionGroups){a[k]='Auto';a[k+'s']=['Auto','Low']}
+      const demo={name:'Room',temperature:'sensor.t',humidity:'sensor.h'};
+      sample.setConfig({...this.c,entity:'climate.sample',icons:{},animation:4,controls:{},
+        rooms:rooms(this.c).length?rooms(this.c).map(r=>({...demo,...r,icon:undefined,temperature:'sensor.t',humidity:'sensor.h'})):[demo]});
+      sample.hass={language:this.h.language,states:{'climate.sample':{state:'heat',attributes:a},'sensor.t':{state:'21'},'sensor.h':{state:'43'}}};
+      this.shadowRoot.append(sample);
+      const dialog=sample.shadowRoot.querySelector('dialog');
+      dialog.open=true;
+      dialog.innerHTML='<button class="choice" aria-pressed="true">Auto</button><button class="choice">Low</button>';
+      applyDesign(sample.shadowRoot,this.c);
+      return sample.shadowRoot;
+    };
+    try{
+      return read((selector,index=0)=>{
+        const el=live?.shadowRoot.querySelectorAll(selector)[index];
+        if(el?.getClientRects().length)return el;
+        const nodes=fallback().querySelectorAll(selector);
+        return nodes[index]||nodes[0];
+      });
+    }finally{sample?.remove()}
+  }
+
   setConfig(c){if(JSON.stringify(this.c)===JSON.stringify(c))return;this.c=c;this.draw()}
   set hass(h){
     this.h=h;
@@ -567,7 +788,7 @@ class ClimateEditor extends HTMLElement{
     const update=(patch,refresh=false)=>{
       this.c={...this.c,...patch};
       this.dispatchEvent(new CustomEvent('config-changed',{detail:{config:this.c},bubbles:true,composed:true}));
-      if(refresh)this.draw();
+      if(refresh)this.draw();else this.schedule();
     };
     const group=(parent,key,title,mdi)=>{
       const glyph={general:'card-outline',animation:'air-conditioner',controls:'gesture-tap-button',modes:'tune-variant',style:'palette-outline',design:'tune',rooms:'folder-outline',icons:'image-outline',menu_icons:'shape-outline'};
@@ -581,8 +802,49 @@ class ClimateEditor extends HTMLElement{
       f.schema=fields.map(([name,label,selector])=>({name,label,selector:selector||{text:{}}}));
       f.computeLabel=x=>x.label;
       f.addEventListener('value-changed',e=>{e.stopPropagation();f.data=e.detail.value;save(f.data)});
-      parent.append(f);
+      parent.append(f);return f;
     };
+    // Show effective values without persisting the untouched properties of a form.
+    const filled=(parent,fields,overrides,defaults,save)=>{
+      let shown={};
+      const f=form(parent,{},fields,values=>{
+        const next={...overrides()};
+        for(const [k] of fields){
+          if(String(values[k]??'')===String(shown[k]??''))continue;
+          if(values[k]==null||values[k]==='')delete next[k];
+          else next[k]=values[k];
+        }
+        shown={...values};
+        save(next);
+      });
+      f.refreshValues=()=>{
+        const values=defaults();
+        for(const [key] of fields){
+          const value=overrides()?.[key];
+          if(value!==undefined&&value!==null&&value!=='')values[key]=value;
+        }
+        if(JSON.stringify(shown)!==JSON.stringify(values))f.data={...values};
+        shown=values;
+      };
+      parent.addEventListener('toggle',()=>{if(parent.open)f.refreshValues()});
+      f.addEventListener('focusout',()=>this.schedule());
+      if(parent.open&&this.isConnected)f.refreshValues();
+    };
+    const styleValues=(fields,i)=>this.measure(find=>{
+      const index=i==null?0:Math.max(0,rooms(this.c).indexOf(this.c.rooms[i]));
+      const tile=find('.room',index);
+      const source={
+        bg:['.stage','background-color'],ink:['.panel','color'],tile:['.room','background-color'],
+        font:['.panel','font-family'],size:['.panel','font-size'],gap:['.grid','gap'],pad:['.panel','padding-block'],
+        icon:['.room','--icon'],radius:['.room','border-radius'],ic:['.room','icon-color'],
+        tc:['.temp','color'],hc:['.hum','color'],ts:['.temp','font-size'],hs:['.hum','font-size']
+      };
+      return Object.fromEntries(fields.map(([k])=>{
+        const [selector,prop]=source[k];
+        const node=selector==='.room'?tile:tile.querySelector(selector)||find(selector);
+        return [k,measured(node,prop)];
+      }));
+    });
     const styleFields=['bg','ink','tile','font','size','gap','pad','icon','radius','ic','tc','hc','ts','hs'].map((k,i)=>[k,(da?
       ['Baggrund','Tekst','Feltfarve','Skrifttype','Tekststørrelse','Afstand','Indermargen','Ikonstørrelse','Hjørner','Ikonfarve','Temperaturfarve','Fugtfarve','Temperaturstørrelse','Fugtstørrelse']:
       ['Background','Text','Tile','Font','Font size','Gap','Padding','Icon size','Radius','Icon colour','Temperature colour','Humidity colour','Temperature size','Humidity size'])[i],
@@ -593,18 +855,26 @@ class ClimateEditor extends HTMLElement{
       ['language',tr('Sprog','Language'),{select:{options:[{label:'Dansk',value:'da'},{label:'English',value:'en'}]}}]
     ],v=>update({entity:v.entity,language:v.language},true));
     const appearance=group(this.ui,'sensor_design',tr('Sensorvisning og knapstørrelse','Sensor design and button size'),'view-dashboard-outline');
-    const designs=sensorDesigns.map((pair,i)=>({label:(i+1)+' · '+pair[da?0:1],value:String(i+1)}));
-    const size=this.c.design?.plus?.width??this.c.design?.minus?.width??50;
-    form(appearance,{sensor_design:String(designNumber(this.c))},[
-      ['sensor_design',tr('Temperatur og fugt','Temperature and humidity'),{select:{mode:'dropdown',options:designs}}]
-    ],v=>update({sensor_design:Number(v.sensor_design)||6}));
-    form(appearance,{size},[['size',tr('Størrelse på begge ± knapper','Size of both ± buttons'),{number:{min:30,max:80,step:1,mode:'box',unit_of_measurement:'px'}}]],v=>{
+    const layout=layoutNumber(this.c);
+    const designs=(layout?compactDesigns:sensorDesigns).map((pair,i)=>({label:(i+1)+' · '+pair[da?0:1],value:String(i+1)}));
+    const buttonSize=()=>this.c.design?.plus?.width??this.c.design?.minus?.width??50;
+    form(appearance,{family:layout?'compact':'classic'},[
+      ['family',tr('Kortlayout','Card layout'),{select:{mode:'dropdown',options:[
+        {label:tr('Kompakt','Compact'),value:'compact'},{label:tr('Oprindelig','Original'),value:'classic'}
+      ]}}]
+    ],v=>update({compact:v.family==='classic'?0:1},true));
+    const field=layout?'compact':'sensor_design';
+    form(appearance,{[field]:String(layout||designNumber(this.c))},[
+      [field,tr('Design','Design'),{select:{mode:'dropdown',options:designs}}]
+    ],v=>update({[field]:Number(v[field])||(layout?1:6)},true));
+    const sizeField=form(appearance,{size:buttonSize()},[['size',tr('Størrelse på begge ± knapper','Size of both ± buttons'),{number:{min:30,max:80,step:1,mode:'box',unit_of_measurement:'px'}}]],v=>{
       const design={...this.c.design};
       const n=Number(v.size)||50;
       for(const k of ['minus','plus'])design[k]={...design[k],width:n,height:n};
       update({design});
     });
 
+    sizeField.refreshValues=()=>{if(sizeField.data.size!==buttonSize())sizeField.data={size:buttonSize()}};
     const list=this.c.rooms||[],root=group(this.ui,'rooms',tr('Rum','Rooms')+' · '+list.length+'/12');
     const advanced=group(this.ui,'advanced',tr('Avanceret udseende','Advanced appearance'),'tune');
     const areas=[
@@ -637,16 +907,12 @@ class ClimateEditor extends HTMLElement{
                 const fields=props.map(k=>{
                   const [d,e]=properties[k],text=k.endsWith('color')||k==='font-family';
                   const opacity=k==='opacity',weight=k==='font-weight';
-                  return [k,tr(d,e),text?{text:{}}:{number:{mode:'box',min:weight?100:0,max:opacity?100:weight?900:1600,step:weight?100:1,...(weight?{}:{unit_of_measurement:opacity?'%':'px'})}}];
+                  return [k,tr(d,e),text?{text:{}}:{number:{mode:'box',min:weight?100:0,max:opacity?100:weight?900:1600,step:1,...(weight?{}:{unit_of_measurement:opacity?'%':'px'})}}];
                 });
-                const data=Object.fromEntries(props.map(k=>[k,this.c.design?.[part]?.[k]]));
-                form(slot,data,fields,v=>{
-                  const next={...this.c.design?.[part]};
-                  for(const k of props){
-                    if(v[k]==null||v[k]==='')delete next[k];else next[k]=v[k];
-                  }
-                  update({design:{...this.c.design,[part]:next}});
-                });
+                filled(slot,fields,()=>this.c.design?.[part],()=>this.measure(find=>{
+                  const el=find(parts[part][2]);
+                  return Object.fromEntries(props.map(k=>[k,measured(el,k)]));
+                }),next=>update({design:{...this.c.design,[part]:next}}));
               });
             }
             const reset=document.createElement('button');
@@ -657,7 +923,7 @@ class ClimateEditor extends HTMLElement{
         }
       });
     }
-    form(group(advanced,'menu_icons',tr('Dropdown-ikoner','Dropdown icons')),this.c.menu_icons,optionGroups.map(([k,d,e])=>[k,tr(d,e),{icon:{}}]),menu_icons=>update({menu_icons}));
+    filled(group(advanced,'menu_icons',tr('Dropdown-ikoner','Dropdown icons')),optionGroups.map(([k,d,e])=>[k,tr(d,e),{icon:{}}]),()=>this.c.menu_icons,()=>Object.fromEntries(optionGroups.map(([k])=>[k,'mdi:'+menuIcons[k]])),menu_icons=>update({menu_icons}));
     const camera=group(general,'camera',tr('Kamera og billede','Camera and image'),'camera-outline');
     form(camera,{camera_image:this.c.camera_image,image:this.c.image},[['camera_image',tr('Kamera','Camera'),{entity:{domain:'camera'}}],['image',tr('Reservebillede','Fallback image')]],v=>update({camera_image:v.camera_image,image:v.image}));
     const animation=general;
@@ -692,14 +958,9 @@ class ClimateEditor extends HTMLElement{
       ['spacing',tr('Afstand og hjørner','Spacing and corners'),[5,6,8]]
     ]){
       const fields=indices.map(i=>styleFields[i]);
-      const data=Object.fromEntries(fields.map(([k])=>[k,this.c.style?.[k]]));
-      form(group(styleGroup,key,title),data,fields,v=>{
-        const style={...this.c.style};
-        for(const [k] of fields)style[k]=v[k];
-        update({style});
-      });
+      filled(group(styleGroup,key,title),fields,()=>this.c.style,()=>styleValues(fields),style=>update({style}));
     }
-    form(group(general,'icons',tr('Tilstande · mdi: eller /local/','Modes · mdi: or /local/')),this.c.icons,Object.entries(modes).map(([k,m])=>[k,m[da?0:1]]),icons=>update({icons}));
+    filled(group(general,'icons',tr('Tilstande · mdi: eller /local/','Modes · mdi: or /local/')),Object.entries(modes).map(([k,m])=>[k,m[da?0:1]]),()=>this.c.icons,()=>Object.fromEntries(Object.entries(modes).map(([k,m])=>[k,'mdi:'+m[2]])),icons=>update({icons}));
 
     const action=(parent,label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;parent.append(b)};
     list.forEach((r,i)=>{
@@ -707,11 +968,12 @@ class ClimateEditor extends HTMLElement{
       const change=patch=>update({rooms:this.c.rooms.map((v,j)=>j===i?{...v,...patch}:v)});
       form(g,r,[['name',tr('Navn','Name')],['temperature',tr('Temperatur','Temperature'),{entity:{domain:'sensor'}}],['humidity',tr('Fugt','Humidity'),{entity:{domain:'sensor'}}]],v=>{change({temperature:v.temperature,humidity:v.humidity,name:v.name});g.firstChild.lastChild.textContent=v.name||'#'+(i+1)});
       const roomIcons=group(g,'symbols'+i,tr('Rumikon','Room icon'),'shape-outline');
-      form(roomIcons,{symbol:String(r.symbol??-1),icon:r.icon},[
+      form(roomIcons,{symbol:String(r.symbol??-1)},[
         ['symbol',tr('Illustration','Illustration'),{select:{mode:'dropdown',options:[{label:'Auto',value:'-1'},...symbols.map((t,j)=>({value:String(j),label:t.split('|')[da?0:1]}))]}}],
-        ['icon',tr('Eget ikon eller billede (tilsidesætter illustration)','Custom icon or image (overrides illustration)')]
-      ],v=>change({symbol:Number(v.symbol??-1),icon:v.icon}));
-      form(group(g,'s'+i,tr('Udseende','Style')),r.style,styleFields.slice(7),style=>change({style}));
+      ],v=>change({symbol:Number(v.symbol??-1)}));
+      const custom=group(roomIcons,'custom'+i,tr('Eget ikon eller billede','Custom icon or image'),'image-outline');
+      form(custom,{icon:r.icon},[['icon',tr('Tilsidesæt illustration · mdi: eller /local/','Override illustration · mdi: or /local/')]],v=>change({icon:v.icon}));
+      filled(group(g,'s'+i,tr('Udseende','Style')),styleFields.slice(7),()=>this.c.rooms[i]?.style,()=>styleValues(styleFields.slice(7),i),style=>change({style}));
       action(g,tr('Fjern rum','Remove room'),()=>update({rooms:this.c.rooms.filter((_,j)=>j!==i)},true));
     });
     general.append(camera);

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0
+
+- ClimatePulse 1.1.0 introduces ten compact layouts. Compact 1 is the new default, with centred 50 px temperature controls.
+- Keep all ten original designs and existing explicit sensor selections. Switch layouts under Sensor design and button size.
+- Show current sizes, spacing, fonts, colours and icons in the editor. Save only changed properties.
+- Fix invisible humidity rings and refresh the preview and regression tests.
+
 ## 1.0.2
 
 - ClimatePulse 1.0.2 adds ten sensor designs and automatic room illustrations. Water level (6) is the default.
