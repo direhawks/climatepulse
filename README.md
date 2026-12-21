@@ -22,6 +22,8 @@ The five sections start collapsed. Opening one closes the previous section.
 - **Rooms** pairs sensors and supports custom colours and icons for each room. Tap either value for details or hold a tile for humidity. Empty rooms disappear.
 - **Dashboard buttons** shows or hides controls and device options and lets you change dropdown icons.
 
+Under **Design and size → Outer margins**, adjust Top, Right, Bottom and Left independently from 0 to 64 px. Bottom adds space before the next dashboard card. Reset restores saved YAML margins or zero. The same settings are available as `margin_top`, `margin_right`, `margin_bottom` and `margin_left` under `appearance`.
+
 Both temperature buttons default to 50 × 50 px. Existing YAML options remain supported. Slider sizes take precedence over manual dimensions until reset. For hidden elements the editor estimates the current size using a temporary sample.
 
 ```yaml

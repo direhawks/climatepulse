@@ -113,6 +113,42 @@ with sync_playwright() as pw:
             if not row.evaluate("e=>e.open"):
                 p.locator(f'details[data-key={key}] > summary').click()
         expand('sensor_design')
+        expand('outer')
+        margins=p.locator('[data-key=outer] input[type=range]')
+        assert margins.evaluate_all("a=>a.length===4 && a.every(el=>el.min==='0'&&el.max==='64'&&el.value==='0')")
+        p.evaluate('''()=>{
+            const card=document.querySelector('climatepulse-card');
+            const next=document.createElement('div');
+            next.id='next-card';
+            next.style.height='40px';
+            card.after(next);
+            window.bounds=()=>{
+                const r=card.shadowRoot.querySelector('.panel').getBoundingClientRect();
+                return [r.top+scrollY,innerWidth-r.right,next.getBoundingClientRect().top-r.bottom,r.left];
+            };
+        }''')
+        # Connect the preview before comparing the two dashboard cards.
+        editor.evaluate("e=>document.querySelector('climatepulse-card').setConfig(e.c)")
+        before=p.locator('#next-card').evaluate('el=>el.getBoundingClientRect().top+scrollY')
+        margins.nth(2).fill('22')
+        assert p.locator('#next-card').evaluate('el=>el.getBoundingClientRect().top+scrollY')==before+22
+        for i,value in enumerate([8,14,22,18]):
+            margins.nth(i).fill(str(value))
+        assert p.evaluate('bounds()')==[8,14,22,18]
+        p.locator('[data-key=outer] button').click()
+        assert p.evaluate('bounds()')==[0,0,0,0]
+        editor.evaluate('''e=>{
+            const c={...e.c,design:{...e.c.design,card:{'margin-bottom':10,'margin-inline':6}}};
+            e.setConfig(c);
+            document.querySelector('climatepulse-card').setConfig(c);
+        }''')
+        assert margins.nth(2).input_value()=='10'
+        margins.nth(2).fill('30')
+        margins.nth(3).fill('0')
+        assert p.evaluate('bounds()')==[0,6,30,0]
+        p.locator('[data-key=outer] button').click()
+        assert p.evaluate('bounds()')==[0,6,10,6]
+        p.locator('#next-card').evaluate('el=>el.remove()')
         expand('quick')
         pick=p.locator('[data-key=quick] select')
         pick.select_option('steps')

@@ -1,4 +1,4 @@
-// ClimatePulse 1.2.0
+// ClimatePulse 1.2.1
 const modes = {
   heat:['Varme','Heat','fire','#ffad60'],
   cool:['Køl','Cool','snowflake','#71ceff'],
@@ -263,11 +263,28 @@ const properties={
  'font-weight':['Skrifttykkelse','Font weight'],'font-family':['Skrifttype','Font family'],
  color:['Tekstfarve','Text colour'],'icon-color':['Ikonfarve','Icon colour'],'background-color':['Baggrundsfarve','Background colour'],opacity:['Opacitet','Opacity']
 };
+const outerSides=['top','right','bottom','left'];
+function outerMargin(c,side){
+  const legacy=c.design?.card;
+  const previous=legacy?.['margin-'+side]??(['left','right'].includes(side)?legacy?.['margin-inline']:0);
+  const value=c.appearance?.['margin_'+side];
+  if(value==null)return Number.isFinite(+previous)?+previous:0;
+  return Math.min(64,Math.max(0,Math.round(Number(value)||0)));
+}
 function applyDesign(root,c){
+  // Reserve space outside the visible panel. This avoids collapsing margins
+  // and lets getCardSize include the full height of the card.
+  const shell=root.querySelector('ha-card');
+  const offsets=outerSides.map(side=>outerMargin(c,side));
+  shell.style.padding=offsets.some(v=>v>0)?offsets.map(v=>Math.max(0,v)+'px').join(' '):'';
+  const panel=shell.querySelector('.panel');
+  outerSides.forEach((side,i)=>panel.style.setProperty('margin-'+side,offsets[i]<0?offsets[i]+'px':''));
+
   for(const [part,values] of Object.entries(c.design||{})){
     if(!Object.hasOwn(parts,part)||!values)continue;
     for(const el of root.querySelectorAll(parts[part][2])){
       for(const [prop,val] of Object.entries(values)){
+        if(part==='card'&&prop.startsWith('margin-'))continue;
         if(!Object.hasOwn(properties,prop)||val==null||val==='')continue;
         if(prop==='background-color'&&CSS.supports(prop,val)){
           el.style.background=val;
@@ -1019,6 +1036,7 @@ class ClimateEditor extends HTMLElement{
     ],v=>update({[field]:Number(v[field])||(layout?1:6)},true));
     const list=this.c.rooms||[],root=group(this.ui,'rooms',tr('Rum','Rooms')+' · '+list.length+'/12');
     appearance.append(quick);
+    const marginGroup=group(appearance,'outer',tr('Ydre marginer','Outer margins'),'border-outside');
     const fine=group(appearance,'fine',tr('Tekst og afstand','Text and spacing'),'format-size');
     const colours=group(this.ui,'colours',tr('Farver','Colours'),'palette-outline');
     const resetText=tr('Nulstil','Reset');
@@ -1051,6 +1069,20 @@ class ClimateEditor extends HTMLElement{
     const button=(body,title,fn)=>{
       const el=document.createElement('button');el.type='button';el.textContent=title;el.onclick=fn;body.append(el);
     };
+    const marginBox=document.createElement('div');
+    marginBox.className='quick';
+    marginGroup.append(marginBox);
+    for(const [i,side] of outerSides.entries()){
+      const label=tr(['Top','Højre','Bund','Venstre'][i],['Top','Right','Bottom','Left'][i]);
+      slider(marginBox,label,0,64,outerMargin(this.c,side),' px',value=>{
+        update({appearance:{...this.c.appearance,['margin_'+side]:value}});
+      });
+    }
+    button(marginBox,tr('Nulstil marginer','Reset margins'),()=>{
+      const appearance={...this.c.appearance};
+      for(const side of outerSides)delete appearance['margin_'+side];
+      update({appearance},true);
+    });
     const patch=(part,prop,v)=>{
       const design={...this.c.design},entry={...design[part]};
       if(v==null)delete entry[prop];else entry[prop]=v;
