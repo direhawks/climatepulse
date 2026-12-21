@@ -27,3 +27,45 @@ jobs:
       - run: python -m pip install playwright==1.56.0
       - run: python -m playwright install chromium --only-shell
       - run: python tests/check.py ${{ matrix.suite }}
+      - name: Check release metadata
+        run: |
+          set -euo pipefail
+          jq -e '.filename == "climatepulse-card.js"' hacs.json
+          version=$(awk '/^## / {print $2; exit}' CHANGELOG.md)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          grep -Fx "// ClimatePulse $version" src/climatepulse-card.js
+          test -s assets/preview.png
+  release:
+    name: Udgiv og verificér ClimatePulse
+    needs: checks
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Publish the tested module
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          version=$(awk '/^## / {print $2; exit}' CHANGELOG.md)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="v$version"
+          [[ "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" == "$GITHUB_SHA" ]]
+          awk '/^## / {if (++n == 2) exit; next} n' CHANGELOG.md > notes.md
+          existing=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$tag" | jq -r --arg tag "refs/tags/$tag" '.[] | select(.ref == $tag) | .object.sha')
+          if [[ -z "$existing" ]]; then
+            gh release create "$tag" src/climatepulse-card.js --target "$GITHUB_SHA" --title "ClimatePulse $tag" --notes-file notes.md
+          elif [[ "$existing" != "$GITHUB_SHA" ]]; then
+            echo "Version already released"
+            exit 0
+          fi
+          gh release view "$tag" --json isDraft,isPrerelease,assets |
+            jq -e '(.isDraft or .isPrerelease | not) and ([.assets[].name] == ["climatepulse-card.js"])'
+          gh release download "$tag" --pattern climatepulse-card.js --dir verify
+          cmp src/climatepulse-card.js verify/climatepulse-card.js
