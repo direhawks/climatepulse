@@ -174,6 +174,20 @@ with sync_playwright() as pw:
         p.locator('[data-key=outer] button').click()
         assert p.evaluate('bounds()')==[0,6,10,6]
         p.locator('#next-card').evaluate('el=>el.remove()')
+        expand('setpoint')
+        controls=p.locator('[data-key=setpoint] input')
+        controls.first.wait_for()
+        assert controls.evaluate_all("a=>a.map(x=>+x.value)")==[50,29,24]
+        controls.first.fill('64')
+        assert controls.nth(1).input_value()=='37'
+        controls.nth(1).fill('33')
+        controls.last.fill('32')
+        assert editor.evaluate('e=>e.c.sizes.steps')=={'height':64,'width':64}
+        assert p.locator('.setpoint strong').evaluate("e=>getComputedStyle(e).fontSize")=='32px'
+        for key in p.locator('.setpoint .key').all():
+            assert key.evaluate("e=>Math.abs(parseFloat(getComputedStyle(e).fontSize)*Number(e.style.zoom)-33)<1")
+        p.locator('[data-key=setpoint] button').click()
+        assert editor.evaluate("e=>!e.c.sizes.steps && !e.c.sizes.symbol && !e.c.design.target && e.c.design.bar['margin-top']===4")
         expand('quick')
         pick=p.locator('[data-key=quick] select')
         pick.select_option('steps')
@@ -271,6 +285,10 @@ with sync_playwright() as pw:
             p.evaluate("controls=>document.querySelector('climatepulse-card').setConfig({entity:'climate.demo',controls})",controls)
             box=p.locator('.setpoint').bounding_box()
             assert abs(box['x']+box['width']/2-width/2)<1
+        p.evaluate("document.querySelector('climatepulse-card').setConfig({entity:'climate.demo',sizes:{steps:{width:78,height:78},symbol:48},design:{target:{'font-size':48}}})")
+        box=p.locator('.setpoint').bounding_box()
+        assert abs(box['x']+box['width']/2-width/2)<1 and box['x']>=36,(width,box)
+        assert p.locator('.unit').evaluate("e=>e.getBoundingClientRect().right<=e.nextElementSibling.getBoundingClientRect().left")
     p.evaluate('''()=>{
       const el=document.querySelector('climatepulse-card');
       el.setConfig({entity:'climate.demo',design:{bar:{height:88},drop:{height:75},target:{'font-size':26},plus:{width:50}},controls:{preset_mode:false}});

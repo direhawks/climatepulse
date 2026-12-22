@@ -1,4 +1,4 @@
-// ClimatePulse 1.3.0
+// ClimatePulse 1.3.1
 const modes = {
   heat:['Varme','Heat','fire','#ffad60'],
   cool:['Køl','Cool','snowflake','#71ceff'],
@@ -467,6 +467,8 @@ header:not(:has(.setpoint)){grid-template-columns:1fr 0 1fr}
 .unit,.drop,.setpoint,.key,.choice{display:flex;align-items:center;justify-content:center;gap:7px}
 .unit{grid-column:1;grid-row:1;justify-self:start;max-width:100%;padding:8px 12px;border-radius:11px;min-height:40px;font-weight:600}
 .unit,.key[data-command=power]{color:var(--a);background:color-mix(in srgb,var(--a) 10%,#191a1c)}
+.unit.iconOnly :is(.caption,.arrow){display:none}
+header .unit.iconOnly{padding-inline:4px}
 .unit .caption{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .arrow{width:15px;height:15px;color:#b1b5c3}
 .setpoint{grid-area:1/2;gap:12px;min-width:0;font-weight:600;line-height:1.2;font-size:1.5em;font-variant-numeric:tabular-nums}
@@ -670,8 +672,14 @@ const sizeGroups={
 };
 const selectorFor=k=>k==='steps'?'.setpoint .key':parts[k][2];
 function resizeParts(root,c){
- const sizes=c.sizes;
- if(!sizes||!root.host.isConnected||!root.host.offsetWidth)return;
+ const sizes=c.sizes||{};
+ if(!root.host.isConnected||!root.host.offsetWidth)return;
+ const point=root.querySelector('.setpoint');
+ const fit=point&&(sizes.steps||sizes.symbol||c.design?.target?.['font-size']);
+ if(fit){
+   point.style.zoom='1';
+   root.querySelector('.unit')?.classList.remove('iconOnly');
+ }
  const header=root.querySelector('header');
  for(const k of Object.keys(sizeGroups)){
    const size=sizes[k];
@@ -706,7 +714,7 @@ function resizeParts(root,c){
        const even=(space-(parseFloat(dim.columnGap)||0)*(count-1))/count;
        if(width>even&&width-even<=.55)width=even-.05;
      }
-     if(k==='steps')width=Math.min(w,Math.max(32,(header.clientWidth-144)/2));
+     if(k==='steps')width=w;
      if(k==='mode'||k==='power')width=Math.min(w,Math.max(30,(header.clientWidth-(header.querySelector('.setpoint')?.offsetWidth||0))/2-16));
      Object.assign(style,{minHeight:'0',minWidth:'0',height:h+'px',width:width+'px',maxWidth:'100%'});
      if(el.matches('.room,.drop'))style.flex=side?'0 0 auto':'0 1 auto';
@@ -737,6 +745,28 @@ function resizeParts(root,c){
      }
      if(ratio>=.995||zoom<=.35)break;
      zoom=Math.max(.35,zoom*ratio*.95);
+   }
+ }
+ if(fit){
+   // Measure the uncompressed group first so a wider dashboard restores the requested sizes.
+   point.style.width='max-content';
+   const symbol=Number(sizes.symbol);
+   for(const key of point.querySelectorAll('.key')){
+     key.style.flexShrink='0';
+     if(symbol>0){
+       const zoom=Number(key.style.zoom)||1;
+       key.style.fontSize=Math.min(symbol/zoom,key.clientHeight,key.clientWidth)+'px';
+     }
+   }
+   const css=getComputedStyle(header);
+   const inner=header.clientWidth-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight);
+   const reserve=header.querySelector('.unit,[data-command=power]')?(inner<300?34:44):0;
+   const available=inner-2*(reserve+parseFloat(css.columnGap));
+   const width=point.getBoundingClientRect().width;
+   if(width>available&&available>0)point.style.zoom=String(available/width);
+   const caption=header.querySelector('.unit .caption');
+   if(caption&&(!caption.clientWidth||caption.scrollWidth>caption.clientWidth)){
+     caption.parentElement.classList.add('iconOnly');
    }
  }
 }
@@ -1149,9 +1179,14 @@ class ClimateEditor extends HTMLElement{
       [field,tr('Design','Design'),{select:{mode:'dropdown',options:designs}}]
     ],v=>update({[field]:Number(v[field])||(layout?1:6)},true));
     const list=this.c.rooms||[],root=group(this.ui,'rooms',tr('Rum','Rooms')+' · '+list.length+'/12');
+    const setGroup=group(appearance,'setpoint',tr('Temperatur og +/−','Temperature and +/−'),'thermometer');
     appearance.append(quick);
     const marginGroup=group(appearance,'outer',tr('Ydre marginer','Outer margins'),'border-outside');
     const fine=group(appearance,'fine',tr('Tekst og afstand','Text and spacing'),'format-size');
+    // The same settings are also available among the detailed controls.
+    for(const section of [quick,fine,setGroup])section.addEventListener('toggle',()=>{
+      if(section.open)for(const other of [quick,fine,setGroup])if(other!==section)other.open=false;
+    });
     const colours=group(this.ui,'colours',tr('Farver','Colours'),'palette-outline');
     const resetText=tr('Nulstil','Reset');
     const choose=(parent,items,initial,draw)=>{
@@ -1203,6 +1238,39 @@ class ClimateEditor extends HTMLElement{
       if(Object.keys(entry).length)design[part]=entry;else delete design[part];
       update({design});
     };
+    const setBox=document.createElement('div');
+    setBox.className='quick';
+    setGroup.append(setBox);
+    const showSetpoint=()=>{
+      if(!setGroup.open)return;
+      setBox.replaceChildren();
+      this.measure(find=>{
+        const key=find('.setpoint .key'),target=find('.setpoint strong');
+        const sizes=this.c.sizes||{};
+        const diameter=sizes.steps?.height??measured(key,'height');
+        const symbol=sizes.symbol??Math.round(measured(key,'font-size')*(Number(key.style.zoom)||1));
+        const font=this.c.design?.target?.['font-size']??measured(target,'font-size');
+        slider(setBox,tr('Knapstørrelse +/−','Button size +/−'),34,78,diameter,' px',n=>{
+          update({sizes:{...this.c.sizes,steps:{width:n,height:n}}});
+          if(!this.c.sizes.symbol){
+            const auto=setBox.querySelectorAll('input')[1];
+            auto.value=Math.round(n*29/50);
+            auto.previousElementSibling.textContent=auto.value+' px';
+          }
+        });
+        slider(setBox,tr('Tegnstørrelse +/−','Symbol size +/−'),12,48,symbol,' px',n=>
+          update({sizes:{...this.c.sizes,symbol:n}}));
+        slider(setBox,tr('Temperaturtal','Temperature digits'),12,48,font,' px',n=>patch('target','font-size',n));
+      });
+      button(setBox,tr('Nulstil størrelser','Reset sizes'),()=>{
+        const sizes={...this.c.sizes},design={...this.c.design},target={...design.target};
+        delete sizes.steps;delete sizes.symbol;delete target['font-size'];
+        if(Object.keys(target).length)design.target=target;else delete design.target;
+        update({sizes,design},true);
+      });
+    };
+    setGroup.addEventListener('toggle',showSetpoint);
+    showSetpoint();
     const settings={
       temp:['font-size'],hum:['font-size'],name:['font-size'],target:['font-size'],
       title:['font-size'],value:['font-size'],mode:['font-size','--icon','border-radius'],

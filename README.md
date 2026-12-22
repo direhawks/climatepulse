@@ -22,6 +22,8 @@ The five sections start collapsed. Opening one closes the previous section.
 - **Rooms** pairs sensors and supports custom colours and icons for each room. Tap either value for details or hold a tile for humidity. Empty rooms disappear.
 - **Dashboard buttons** shows or hides controls and device options and lets you change dropdown icons.
 
+Under **Design and size → Temperature and +/−**, adjust the button diameter, symbol size and target temperature font separately. Symbols scale with the buttons until explicitly sized. Narrow cards shrink the group to keep it centred.
+
 Choose **Compact → 11 · Nordic glass** for moving water. The level follows each room’s humidity. Motion pauses off screen and respects reduced motion by default. Choose **Static image** for still water.
 
 Under **Design and size → Outer margins**, adjust Top, Right, Bottom and Left independently from 0 to 64 px. Bottom adds space before the next dashboard card. Reset restores saved YAML margins or zero. The same settings are available as `margin_top`, `margin_right`, `margin_bottom` and `margin_left` under `appearance`.
