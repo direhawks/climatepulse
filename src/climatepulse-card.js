@@ -1,4 +1,4 @@
-// ClimatePulse 1.2.1
+// ClimatePulse 1.3.0
 const modes = {
   heat:['Varme','Heat','fire','#ffad60'],
   cool:['Køl','Cool','snowflake','#71ceff'],
@@ -162,16 +162,122 @@ function roomPic(j,d,index){
  const content=rich?art[j].replaceAll('"A"','"url(#'+id+'a)"').replaceAll('"B"','"url(#'+id+'b)"'):'<path d="'+line[j]+'" fill="none" stroke="'+(gold?'url(#'+id+'g)':'currentColor')+'" stroke-width="'+(gold?3.1:2.8)+'" stroke-linecap="round" stroke-linejoin="round"/>';
  return '<svg viewBox="0 0 48 48" class="'+(rich?'art':'')+'" aria-hidden="true">'+defs+'<g stroke-linecap="round" stroke-linejoin="round">'+content+'</g></svg>';
 }
+function drawWater(g,i,h,t){
+ const {sin,cos,PI,exp,pow}=Math;
+ const p=['#172329','#198b96','#155768','#102d3a','#9ffff4','#dffffc'];
+ const W=132,H=114,phase=1.79*i;
+ g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,W,H);
+ const amp=4.3,depth=5;
+ const A=amp*sin(t+phase),B=amp*.40*sin(2*t+phase*1.5),C=amp*.16*cos(3*t-phase);
+ function level(x,z){
+  const a=PI*x;
+  return H*(1-h)+A*cos(a)+B*cos(2*a+.55*z)+C*cos(3*a-z)+
+   1.15*sin(2*t+phase+z*3)*cos(PI*z)+.48*cos(4*a+2*t+z*5+phase)
+   -depth*z-2.6*(exp(-x*39)+exp((x-1)*39));
+ }
+ const path=z=>{
+   const line=new Path2D();for(let x=0;x<=W;x+=3)line.lineTo(x,level(x/W,z));return line;
+ };
+ const fill=(line,colour)=>{const a=new Path2D(line);a.lineTo(W,H);a.lineTo(0,H);a.closePath();g.fillStyle=colour;g.fill(a)};
+ const grad=(x,y,X,Y,...stops)=>{const a=g.createLinearGradient(x,y,X,Y);for(const [v,col] of stops)a.addColorStop(v,col);return a};
+ const y=H*(1-h),water=path(0),back=path(1);
+ const stroke=(line,col,w)=>{g.strokeStyle=col;g.lineWidth=w;g.stroke(line)};
+ fill(back,p[2]);stroke(back,p[4]+'88',.8);
+ g.globalCompositeOperation='lighter';
+ for(let j=12;j>=1;j--){
+   const z=j/13;
+   const band=path(z),shine=grad(0,0,W,0,...Array.from({length:17},(_,l)=>{
+     const x=l/16,light=.5+.5*cos(17*x+2.2*sin(9*x+z*7+t+phase)+3*z+2*t+phase);
+     return [x,p[5]+Math.round(4+66*pow(light,7)).toString(16).padStart(2,'0')];
+   }));
+   stroke(band,shine,.85);
+ }
+ g.globalCompositeOperation='source-over';
+ fill(water,grad(0,y-4,0,H+3,[0,p[1]],[.33,p[2]],[1,p[3]]));
+ g.save();
+ const clip=new Path2D(water);clip.lineTo(W,H);clip.lineTo(0,H);clip.closePath();g.clip(clip);
+ g.globalCompositeOperation='screen';
+ for(let j=0;j<20;j++){
+   const x0=j/18-.04,dx=.095*cos(8*x0+phase+2*t)+.06*sin(17*x0-t);
+   const v=x0*W,light=grad(v,y,v+dx*W,H,[0,p[4]+'12'],[1,p[4]+'00']);
+   g.beginPath();g.moveTo(v-4,y-8);g.lineTo(v+3,y-8);g.lineTo(v+dx*W+11,H);g.lineTo(v+dx*W-13,H);g.fillStyle=light;g.fill();
+ }
+ // Moving caustics from two families of refracted wave fronts
+ for(let j=0;j<13;j++){
+   const ph=j*3.84+phase;
+   const curve=new Path2D();
+   const yy=y+(.16+.85*j/13)*(H-y);
+   for(let x=0;x<=W;x+=2){
+    const val=yy+5*sin(x*.047+t+ph)+3*sin(x*.09-2*t+ph*.9)+1.2*cos(x*.17+ph);
+    curve.lineTo(x,val);
+   }
+   const spot=(.5+.49*sin(ph+t))*W;
+   const light=grad(spot-28,0,spot+28,0,[0,p[4]+'00'],[.47,p[4]+'10'],[1,p[4]+'00']);
+   stroke(curve,light,1.15);stroke(curve,light,3.8);
+ }
+ g.fillStyle=grad(0,0,W,0,[0,p[4]+'30'],[.024,p[4]+'08'],[.10,p[4]+'00'],[.92,p[4]+'00'],[.99,p[4]+'18'],[1,p[4]+'04']);g.fillRect(0,0,W,H);
+ g.restore();
+ g.save();g.translate(0,1.6);stroke(water,'#00182d44',1.45);g.restore();
+ stroke(water,p[4]+'88',1.35);
+ for(let j=0;j<4;j++){
+    const a=13+34*j+11*sin(t+phase+1.5*j);
+    stroke(water,grad(a-20,0,a+20,0,[0,p[5]+'00'],[.5,p[5]+'f4'],[1,p[5]+'00']),1.1);
+ }
+}
+
+// One clock per visible card. Keep the wave phase across HA state updates.
+function startWater(card){
+  card.stopWater?.();
+  const tiles=[];
+  for(const canvas of card.shadowRoot.querySelectorAll('canvas.water')){
+    const g=canvas.getContext('2d');
+    if(g)tiles.push([g,Number(canvas.dataset.room),Number(canvas.dataset.level)/100]);
+  }
+  if(!tiles.length||!card.isConnected)return;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  let frame,last=-Infinity,visible=false;
+  function paint(now){
+    if(now-last<50)return;
+    last=now;
+    for(const tile of tiles)drawWater(...tile,now*Math.PI/4000);
+  }
+  function tick(now){
+    paint(now);
+    frame=requestAnimationFrame(tick);
+  }
+  function update(){
+    cancelAnimationFrame(frame);
+    if(visible&&!document.hidden&&card.c.motion!=='still'&&
+       (!reduced.matches||card.c.motion==='always'))frame=requestAnimationFrame(tick);
+  }
+  paint(performance.now());
+  const observer=new IntersectionObserver(([entry])=>{
+    visible=entry.isIntersecting;
+    update();
+  });
+  observer.observe(card);
+  reduced.addEventListener('change',update);
+  document.addEventListener('visibilitychange',update);
+  card.stopWater=()=>{
+    cancelAnimationFrame(frame);
+    observer.disconnect();
+    reduced.removeEventListener('change',update);
+    document.removeEventListener('visibilitychange',update);
+    card.stopWater=null;
+  };
+}
+
 const compactDesigns=[
  ['Lavt vandspejl','Low water level'],['Fugtringe','Humidity rings'],['Messing','Brass'],
  ['Temperaturzoner','Temperature zones'],['Sidepanel','Side panel'],['Buemålere','Arc gauges'],
- ['Tal på række','Minimal readings'],['Glas','Glass'],['Rum i midten','Rooms in the middle'],['Nordlys','Northern lights']
+ ['Tal på række','Minimal readings'],['Glas','Glass'],['Rum i midten','Rooms in the middle'],['Nordlys','Northern lights'],
+ ['Nordisk glas','Nordic glass']
 ];
 function layoutNumber(c){
   // Keep explicit sensor selections from 1.0.2.
   if(c.compact==null&&c.sensor_design!=null)return 0;
   const n=Number(c.compact);
-  return Number.isInteger(n)&&n>=0&&n<=10?n:1;
+  return Number.isInteger(n)&&n>=0&&n<=compactDesigns.length?n:1;
 }
 const currentCards=new Set();
 const sensorDesigns=[
@@ -227,6 +333,7 @@ function tileMarkup(r,i,d,h,lang,btn,layout){
     if([5,9].includes(layout))body=row+hot+track+wet;
     if(layout===6)body=row+(raw===null?hot:dial)+wet;
     if(layout===7)body=row+hot+wet;
+    if(layout===11)body=name+hot+wet+(level?'<canvas class="water" aria-hidden="true" width="264" height="228" data-room="'+i+'" data-level="'+level+'"></canvas>':'');
   }
   return '<div class="tile room" style="--tone:'+tones[(j<0?i:j)%5]+';--heat:'+heat+';--rh:'+level+'%;--pct:'+pct+'%">'+body+'</div>';
 }
@@ -445,7 +552,12 @@ dialog::backdrop{background:#03060a66}
 .compact .name{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px}
 .compact .wet{font-size:13px}
 .compact .unit{padding:6px 9px}
-.c1 .tile{padding-block:12px}
+.c1 .tile,.c11 .tile{padding-block:12px}
+.c11 .s6{--wet:#96eee6}
+.c11 .tile{background:#172329;box-shadow:inset 0 0 0 1px #c7ffff1f;border-radius:14px}
+.c11 .pic{color:#96eee6}
+.c11 :is(.name,.hot,.wet){text-shadow:0 1px 3px #001018,0 0 7px #031426bb}
+.c11 .water{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}
 .c2{--base:#111b20;--surface:#19272e;--detail:#203640;--light:#79e6d6;--pump:23cqw;grid-template-areas:'pump' 'menu' 'control' 'error' 'rooms'}
 .c2 .drop,.c7 .drop{background:none;border-radius:0}
 .c2 .drop+.drop,.c7 .drop+.drop{border-left:1px solid #ffffff20}
@@ -719,8 +831,9 @@ class ClimatePulse extends HTMLElement{
     });
     this.lastWidth=null;
     this.resize.observe(this);
+    if(this.shadowRoot.querySelector(".c11"))startWater(this);
   }
-  disconnectedCallback(){currentCards.delete(this);this.resize?.disconnect();clearTimeout(this.timer)}
+  disconnectedCallback(){this.stopWater?.();currentCards.delete(this);this.resize?.disconnect();clearTimeout(this.timer)}
   static getConfigElement(){return document.createElement('climatepulse-editor')}
   static getStubConfig(h){return {entity:Object.keys(h.states).find(k=>k.startsWith('climate.'))||'',rooms:[]}}
   setConfig(config){this.c=config;this.draw()}
@@ -733,7 +846,7 @@ class ClimatePulse extends HTMLElement{
     const label=m[da?0:1];
     const btn=(id,cl,t)=>'<button type="button" class="'+cl+'" data-id="'+escapeHTML(id)+'">'+t+'</button>';
     const layout=layoutNumber(c);
-    const d=layout?[0,6,2,3,4,1,8,7,10,1,1][layout]:designNumber(c);
+    const d=layout?[0,6,2,3,4,1,8,7,10,1,1,6][layout]:designNumber(c);
 
     const tiles=rooms(c).map((r,i)=>tileMarkup(r,i,d,h,lang,btn,layout)).join('');
     const media=value=>{
@@ -783,6 +896,7 @@ class ClimatePulse extends HTMLElement{
     if(!Object.hasOwn(modes,mode))popup.close();
     if(!popup.open)popup.replaceChildren();
     panel.querySelector('.body').innerHTML=content;
+    if(layout===11)startWater(this);else this.stopWater?.();
     const badge=panel.querySelector('.pump');
     if(badge&&!urls.length&&media(override)){
       const custom=document.createElement('img');custom.alt='';custom.src=media(override);
