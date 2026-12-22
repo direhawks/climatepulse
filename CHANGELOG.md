@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1
+
+- ClimatePulse 1.3.1 brings button diameter, +/− symbol size and temperature font together in one editor section. Reset these sizes without changing colours or spacing.
+- Keep the setpoint centred when large controls need to fit a narrow dashboard.
+
 ## 1.3.0
 
 - ClimatePulse 1.3.0 adds **Compact → 11 · Nordic glass** (Nordisk glas). Each room has a slowly moving turquoise surface and reflections at its humidity level.
