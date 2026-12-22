@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0
+
+- ClimatePulse 1.3.0 adds **Compact → 11 · Nordic glass** (Nordisk glas). Each room has a slowly moving turquoise surface and reflections at its humidity level.
+- Water pauses off screen and respects reduced motion by default. Existing designs and selections stay unchanged.
+
 ## 1.2.1
 
 - ClimatePulse 1.2.1 adds four outer margin sliders under Design and size, matching EcoPulse (0–64 px).
