@@ -1,4 +1,4 @@
-// ClimatePulse 1.3.1
+// ClimatePulse 1.3.2
 const modes = {
   heat:['Varme','Heat','fire','#ffad60'],
   cool:['Køl','Cool','snowflake','#71ceff'],

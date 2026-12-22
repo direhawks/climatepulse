@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.2
+
+- Check for private files and generated output in CI.
+
 ## 1.3.1
 
 - ClimatePulse 1.3.1 brings button diameter, +/− symbol size and temperature font together in one editor section. Reset these sizes without changing colours or spacing.
