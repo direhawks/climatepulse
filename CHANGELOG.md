@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.1
+
+- Reuse fixed humidity wave geometry and avoid temporary gradient stop arrays.
+
 ## 1.4.0
 
 - Schedule humidity waves only when needed, with optional local ThemePulse pacing and pause.
