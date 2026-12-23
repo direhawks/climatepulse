@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.0
+
+- Schedule humidity waves only when needed, with optional local ThemePulse pacing and pause.
+
 ## 1.3.2
 
 - Check for private files and generated output in CI.

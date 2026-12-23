@@ -1,4 +1,4 @@
-// ClimatePulse 1.3.2
+// ClimatePulse 1.4.0
 const modes = {
   heat:['Varme','Heat','fire','#ffad60'],
   cool:['Køl','Cool','snowflake','#71ceff'],
@@ -235,21 +235,23 @@ function startWater(card){
   }
   if(!tiles.length||!card.isConnected)return;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  let frame,last=-Infinity,visible=false;
+  let stop,visible=false;
   function paint(now){
-    if(now-last<50)return;
-    last=now;
     for(const tile of tiles)drawWater(...tile,now*Math.PI/4000);
   }
-  function tick(now){
-    paint(now);
-    frame=requestAnimationFrame(tick);
-  }
   function update(){
-    cancelAnimationFrame(frame);
-    if(visible&&!document.hidden&&card.c.motion!=='still'&&
-       (!reduced.matches||card.c.motion==='always'))frame=requestAnimationFrame(tick);
+    stop?.();
+    stop=null;
+    if(!visible||document.hidden||card.c.motion==='still'||
+       (reduced.matches&&card.c.motion!=='always'))return;
+    if(card.pulseFrameClock){
+      stop=card.pulseFrameClock.subscribe(paint,20);
+    }else{
+      const timer=setInterval(()=>paint(performance.now()),50);
+      stop=()=>clearInterval(timer);
+    }
   }
+  card.addEventListener('pulse-clock-change',update);
   paint(performance.now());
   const observer=new IntersectionObserver(([entry])=>{
     visible=entry.isIntersecting;
@@ -259,7 +261,8 @@ function startWater(card){
   reduced.addEventListener('change',update);
   document.addEventListener('visibilitychange',update);
   card.stopWater=()=>{
-    cancelAnimationFrame(frame);
+    stop?.();
+    card.removeEventListener('pulse-clock-change',update);
     observer.disconnect();
     reduced.removeEventListener('change',update);
     document.removeEventListener('visibilitychange',update);
