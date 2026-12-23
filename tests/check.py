@@ -1,8 +1,9 @@
+import os
 from pathlib import Path
 import sys
 from playwright.sync_api import sync_playwright
 with sync_playwright() as pw:
-    browser=pw.chromium.launch()
+    browser=pw.chromium.launch(executable_path=os.getenv("CHROMIUM"))
     p=browser.new_page(viewport={'width':560,'height':650})
     p.set_default_timeout(3000)
     errors=[]
@@ -39,7 +40,15 @@ with sync_playwright() as pw:
         assert water.count()==5 and water.first.get_attribute('data-level')=='33'
         before=water.first.evaluate('el=>el.toDataURL()')
         p.wait_for_function("before=>document.querySelector('climatepulse-card').shadowRoot.querySelector('canvas').toDataURL()!==before",arg=before)
+        p.evaluate("""() => {
+          const card=document.querySelector('climatepulse-card');
+          card.pulseFrameClock={subscribe(fn,rate){window.rate=rate;return ()=>window.rate=0}};
+          card.dispatchEvent(new Event('pulse-clock-change'));
+        }""")
+        assert p.evaluate('window.rate')==20
         p.emulate_media(reduced_motion='reduce')
+        assert p.wait_for_function('window.rate===0')
+        p.evaluate("delete document.querySelector('climatepulse-card').pulseFrameClock")
         p.wait_for_timeout(120)
         before=water.first.evaluate('el=>el.toDataURL()')
         p.wait_for_timeout(150)
