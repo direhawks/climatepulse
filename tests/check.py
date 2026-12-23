@@ -38,6 +38,9 @@ with sync_playwright() as pw:
         p.evaluate("render(5,'heat',undefined,11)")
         water=p.locator('.water')
         assert water.count()==5 and water.first.get_attribute('data-level')=='33'
+        # Cached bands must remain distinct per humidity level and room.
+        frames=water.evaluate_all("tiles=>tiles.map(el=>el.toDataURL())")
+        assert len(set(frames))==5
         before=water.first.evaluate('el=>el.toDataURL()')
         p.wait_for_function("before=>document.querySelector('climatepulse-card').shadowRoot.querySelector('canvas').toDataURL()!==before",arg=before)
         p.evaluate("""() => {

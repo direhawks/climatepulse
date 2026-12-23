@@ -1,4 +1,4 @@
-// ClimatePulse 1.4.0
+// ClimatePulse 1.4.1
 const modes = {
   heat:['Varme','Heat','fire','#ffad60'],
   cool:['Køl','Cool','snowflake','#71ceff'],
@@ -162,34 +162,56 @@ function roomPic(j,d,index){
  const content=rich?art[j].replaceAll('"A"','"url(#'+id+'a)"').replaceAll('"B"','"url(#'+id+'b)"'):'<path d="'+line[j]+'" fill="none" stroke="'+(gold?'url(#'+id+'g)':'currentColor')+'" stroke-width="'+(gold?3.1:2.8)+'" stroke-linecap="round" stroke-linejoin="round"/>';
  return '<svg viewBox="0 0 48 48" class="'+(rich?'art':'')+'" aria-hidden="true">'+defs+'<g stroke-linecap="round" stroke-linejoin="round">'+content+'</g></svg>';
 }
+// The positions and depth terms are identical across rooms and frames.
+// Build the table only when a water tile is actually mounted.
+let waterBands;
+function makeWaterBands(){
+ const {PI,cos,exp}=Math;
+ return Array.from({length:14},(_,j)=>{
+   const z=j/13;
+   const points=new Float64Array(45*5);
+   for(let x=0,k=0;x<=132;x+=3){
+     const u=x/132,a=PI*u;
+     points[k++]=cos(a);
+     points[k++]=cos(2*a+.55*z);
+     points[k++]=cos(3*a-z);
+     points[k++]=4*a;
+     points[k++]=2.6*(exp(-u*39)+exp((u-1)*39));
+   }
+   return {z,points,weight:cos(PI*z)};
+ });
+}
 function drawWater(g,i,h,t){
- const {sin,cos,PI,exp,pow}=Math;
+ const {sin,cos,pow}=Math;
  const p=['#172329','#198b96','#155768','#102d3a','#9ffff4','#dffffc'];
  const W=132,H=114,phase=1.79*i;
  g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,W,H);
  const amp=4.3,depth=5;
  const A=amp*sin(t+phase),B=amp*.40*sin(2*t+phase*1.5),C=amp*.16*cos(3*t-phase);
- function level(x,z){
-  const a=PI*x;
-  return H*(1-h)+A*cos(a)+B*cos(2*a+.55*z)+C*cos(3*a-z)+
-   1.15*sin(2*t+phase+z*3)*cos(PI*z)+.48*cos(4*a+2*t+z*5+phase)
-   -depth*z-2.6*(exp(-x*39)+exp((x-1)*39));
- }
- const path=z=>{
-   const line=new Path2D();for(let x=0;x<=W;x+=3)line.lineTo(x,level(x/W,z));return line;
+ waterBands??=makeWaterBands();
+ const path=j=>{
+   const {z,points,weight}=waterBands[j];
+   const offset=1.15*sin(2*t+phase+z*3)*weight;
+   const line=new Path2D();
+   for(let x=0,k=0;x<=W;x+=3,k+=5){
+     line.lineTo(x,y+A*points[k]+B*points[k+1]+C*points[k+2]+offset+
+       .48*cos(points[k+3]+2*t+z*5+phase)-depth*z-points[k+4]);
+   }
+   return line;
  };
  const fill=(line,colour)=>{const a=new Path2D(line);a.lineTo(W,H);a.lineTo(0,H);a.closePath();g.fillStyle=colour;g.fill(a)};
  const grad=(x,y,X,Y,...stops)=>{const a=g.createLinearGradient(x,y,X,Y);for(const [v,col] of stops)a.addColorStop(v,col);return a};
- const y=H*(1-h),water=path(0),back=path(1);
+ const y=H*(1-h),water=path(0),back=path(13);
  const stroke=(line,col,w)=>{g.strokeStyle=col;g.lineWidth=w;g.stroke(line)};
  fill(back,p[2]);stroke(back,p[4]+'88',.8);
  g.globalCompositeOperation='lighter';
  for(let j=12;j>=1;j--){
    const z=j/13;
-   const band=path(z),shine=grad(0,0,W,0,...Array.from({length:17},(_,l)=>{
+   const band=path(j),shine=g.createLinearGradient(0,0,W,0);
+   for(let l=0;l<=16;l++){
      const x=l/16,light=.5+.5*cos(17*x+2.2*sin(9*x+z*7+t+phase)+3*z+2*t+phase);
-     return [x,p[5]+Math.round(4+66*pow(light,7)).toString(16).padStart(2,'0')];
-   }));
+     shine.addColorStop(x,p[5]+Math.round(4+66*pow(light,7)).toString(16).padStart(2,'0'));
+   }
    stroke(band,shine,.85);
  }
  g.globalCompositeOperation='source-over';
