@@ -1,4 +1,4 @@
-// ClimatePulse 1.4.1
+// ClimatePulse 1.4.2
 const modes = {
   heat:['Varme','Heat','fire','#ffad60'],
   cool:['Køl','Cool','snowflake','#71ceff'],
@@ -165,6 +165,10 @@ function roomPic(j,d,index){
 // The positions and depth terms are identical across rooms and frames.
 // Build the table only when a water tile is actually mounted.
 let waterBands;
+const shineColours=Array.from({length:67},(_,i)=>'#dffffc'+(4+i).toString(16).padStart(2,'0'));
+// Each room has a fixed phase. Retain its stationary ripple only as
+// long as the corresponding canvas lives.
+const waterDetails=new WeakMap();
 function makeWaterBands(){
  const {PI,cos,exp}=Math;
  return Array.from({length:14},(_,j)=>{
@@ -189,6 +193,15 @@ function drawWater(g,i,h,t){
  const amp=4.3,depth=5;
  const A=amp*sin(t+phase),B=amp*.40*sin(2*t+phase*1.5),C=amp*.16*cos(3*t-phase);
  waterBands??=makeWaterBands();
+ let details=waterDetails.get(g);
+ if(!details || details.room!==i){
+   const ripple=Array.from({length:13},(_,j)=>{
+     const ph=j*3.84+phase;
+     return Float64Array.from({length:67},(_,k)=>1.2*cos(2*k*.17+ph));
+   });
+   details={room:i,ripple};
+   waterDetails.set(g,details);
+ }
  const path=j=>{
    const {z,points,weight}=waterBands[j];
    const offset=1.15*sin(2*t+phase+z*3)*weight;
@@ -199,7 +212,7 @@ function drawWater(g,i,h,t){
    }
    return line;
  };
- const fill=(line,colour)=>{const a=new Path2D(line);a.lineTo(W,H);a.lineTo(0,H);a.closePath();g.fillStyle=colour;g.fill(a)};
+ const fill=(line,colour)=>{const a=new Path2D(line);a.lineTo(W,H);a.lineTo(0,H);a.closePath();g.fillStyle=colour;g.fill(a);return a};
  const grad=(x,y,X,Y,...stops)=>{const a=g.createLinearGradient(x,y,X,Y);for(const [v,col] of stops)a.addColorStop(v,col);return a};
  const y=H*(1-h),water=path(0),back=path(13);
  const stroke=(line,col,w)=>{g.strokeStyle=col;g.lineWidth=w;g.stroke(line)};
@@ -210,14 +223,14 @@ function drawWater(g,i,h,t){
    const band=path(j),shine=g.createLinearGradient(0,0,W,0);
    for(let l=0;l<=16;l++){
      const x=l/16,light=.5+.5*cos(17*x+2.2*sin(9*x+z*7+t+phase)+3*z+2*t+phase);
-     shine.addColorStop(x,p[5]+Math.round(4+66*pow(light,7)).toString(16).padStart(2,'0'));
+     shine.addColorStop(x,shineColours[Math.round(4+66*pow(light,7))-4]);
    }
    stroke(band,shine,.85);
  }
  g.globalCompositeOperation='source-over';
- fill(water,grad(0,y-4,0,H+3,[0,p[1]],[.33,p[2]],[1,p[3]]));
+ const clip=fill(water,grad(0,y-4,0,H+3,[0,p[1]],[.33,p[2]],[1,p[3]]));
  g.save();
- const clip=new Path2D(water);clip.lineTo(W,H);clip.lineTo(0,H);clip.closePath();g.clip(clip);
+ g.clip(clip);
  g.globalCompositeOperation='screen';
  for(let j=0;j<20;j++){
    const x0=j/18-.04,dx=.095*cos(8*x0+phase+2*t)+.06*sin(17*x0-t);
@@ -230,7 +243,7 @@ function drawWater(g,i,h,t){
    const curve=new Path2D();
    const yy=y+(.16+.85*j/13)*(H-y);
    for(let x=0;x<=W;x+=2){
-    const val=yy+5*sin(x*.047+t+ph)+3*sin(x*.09-2*t+ph*.9)+1.2*cos(x*.17+ph);
+    const val=yy+5*sin(x*.047+t+ph)+3*sin(x*.09-2*t+ph*.9)+details.ripple[j][x/2];
     curve.lineTo(x,val);
    }
    const spot=(.5+.49*sin(ph+t))*W;

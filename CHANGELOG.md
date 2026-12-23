@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.2
+
+- Reuse the stationary part of each humidity ripple, highlight colours and the water clipping path.
+
 ## 1.4.1
 
 - Reuse fixed humidity wave geometry and avoid temporary gradient stop arrays.
