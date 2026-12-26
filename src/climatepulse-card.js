@@ -1,4 +1,4 @@
-// ClimatePulse 1.4.2
+// ClimatePulse 1.5.0
 const modes = {
   heat:['Varme','Heat','fire','#ffad60'],
   cool:['Køl','Cool','snowflake','#71ceff'],
@@ -305,11 +305,92 @@ function startWater(card){
   };
 }
 
+function glassSurface(n,i){
+ if(n===12){
+   const d='M0 11 C52 12 50 -3 102 6 S146 13 180 4';
+   return '<svg class="rim" viewBox="0 0 180 16" preserveAspectRatio="none">'+
+     '<path d="'+d+'V18H0Z" fill="var(--glint)" opacity=".37" transform="translate(180 -2) scale(-1 1)"/>'+
+     '<path d="'+d+'V18H0Z" fill="var(--water)"/><path d="'+d+'" stroke="var(--glint)" fill="none"/>'+
+     '<path d="'+d+'" stroke="#ffffff55" fill="none" transform="translate(0 3)" stroke-width=".7"/></svg>';
+ }
+ const a=['M0 9 Q30 -4 60 8 T120 8 T180 8','M0 9 C30 14 55 0 85 5 S134 15 180 5','M0 8 Q22 -1 45 8 T90 8 T135 8 T180 8','M0 11 Q55 -4 93 7 T180 7'][(n+i-2)%4];
+ const b='M0 7 Q45 16 90 6 T180 8';
+ const ribbon=(d,c,edge)=>'<svg class="rim '+c+'" viewBox="0 0 180 16" preserveAspectRatio="none"><path fill="'+(c==='back'?'var(--glint)':'var(--water)')+'" d="'+d+'V24H0Z"/><path d="'+d+'" stroke="'+edge+'" fill="none" stroke-width="1.4"/><path d="'+d+'" stroke="#ffffff55" fill="none" transform="translate(0 3)"/></svg>';
+ let extra='';
+ if(n===22){
+  const id='p'+i;
+  extra='<svg class="pearl"><defs><radialGradient id="'+id+'" cx=".31" cy=".27" r=".75"><stop stop-color="white"/><stop offset=".24" stop-color="#fce6ff"/><stop offset=".56" stop-color="#e0bce2"/><stop offset=".83" stop-color="#8496bf"/><stop offset="1" stop-color="#bdfff6"/></radialGradient></defs>'+[[10,58,5],[17,79,2.4],[91,35,3.8],[87,78,2],[6,22,1.8]].map(([x,y,r])=>'<circle cx="'+x+'%" cy="'+y+'%" r="'+r+'" fill="url(#'+id+')"/>').join('')+'</svg>';
+ }else if([14,20].includes(n)){
+  extra='<svg class="stars">'+Array.from({length:15},(_,j)=>'<circle cx="'+(j*31%97)+'%" cy="'+(j*17%99)+'%" r="'+(.6+j%4*.3)+'" fill="var(--glint)"/>').join('')+'</svg>';
+ }
+ return ribbon(b,'back','var(--glint)')+ribbon(a,'crest',n===22?'#fff5f9':'var(--glint)')+'<div class="glow">'+extra+'</div>';
+}
+
+// HA also updates cards when unrelated entities change. Only touch changed
+// readings and keep the animated layers mounted across sensor updates.
+function refreshGlass(card,c,h,lang,layout){
+  const list=rooms(c);
+  const values=list.map(r=>{
+    const t=h[r.temperature],wet=h[r.humidity];
+    return [t?.state,t?.attributes?.unit_of_measurement,wet?.state,wet?.attributes?.unit_of_measurement,
+      r.name||h[r.temperature||r.humidity]?.attributes?.friendly_name];
+  });
+  const prev=card.glassData;
+  card.glassData=values;
+  if(!prev||prev.length!==values.length||values.some((v,i)=>v[4]!==prev[i][4]))return false;
+  let changed=false;
+  for(const [i,v] of values.entries()){
+    if(v.every((x,j)=>x===prev[i][j]))continue;
+    const r=list[i],el=card.shadowRoot.querySelector('.sensors').children[i];
+    if(r.temperature&&(v[0]!==prev[i][0]||v[1]!==prev[i][1])){
+      el.querySelector('.temp').innerHTML=temperatureText(h[r.temperature],lang);
+    }
+    if(r.humidity&&(v[2]!==prev[i][2]||v[3]!==prev[i][3])){
+      const wet=h[r.humidity],level=Math.min(100,Math.max(0,numeric(wet)??0));
+      el.querySelector('.hum').lastChild.textContent=reading(wet,'%',lang);
+      el.style.setProperty('--rh',level+'%');
+      const lake=el.querySelector('.lake');
+      if(!level)lake?.remove();
+      else if(!lake)el.insertAdjacentHTML('beforeend',glassLayer(layout,i));
+    }
+    changed=true;
+  }
+  if(changed)card.last=null;
+  if(changed&&c.sizes?.room)resizeParts(card.shadowRoot,c);
+  return true;
+}
+function glassLayer(layout,i){
+  return '<div class="lake" aria-hidden="true" style="--delay:-'+(i*2.7+layout*.6)+'s">'+glassSurface(layout,i)+'</div>';
+}
+function temperatureText(t,lang){
+  const raw=numeric(t),unit=t?.attributes?.unit_of_measurement||'°C';
+  return raw===null?'—':raw.toLocaleString(lang,{minimumFractionDigits:1,maximumFractionDigits:1})+'<sup>'+escapeHTML(unit)+'</sup>';
+}
+function watchGlass(card){
+  const panel=card.shadowRoot.querySelector('.glass');
+  if(!panel||!card.isConnected||card.glassObserver)return;
+  card.glassObserver=new IntersectionObserver(([entry])=>{
+    panel.classList.toggle('inView',entry.isIntersecting);
+  });
+  card.glassObserver.observe(panel);
+}
+
 const compactDesigns=[
  ['Lavt vandspejl','Low water level'],['Fugtringe','Humidity rings'],['Messing','Brass'],
  ['Temperaturzoner','Temperature zones'],['Sidepanel','Side panel'],['Buemålere','Arc gauges'],
  ['Tal på række','Minimal readings'],['Glas','Glass'],['Rum i midten','Rooms in the middle'],['Nordlys','Northern lights'],
- ['Nordisk glas','Nordic glass']
+ ['Nordisk glas','Nordic glass'],
+ ['Nordlys glas','Aurora glass'],
+ ['Polarlys','Polar light'],
+ ['Flydende rav','Liquid amber'],
+ ['Solhverv','Solstice'],
+ ['Ametyst','Amethyst'],
+ ['Kobberglød','Copper glow'],
+ ['Jadefjord','Jade fjord'],
+ ['Ravkrystal','Amber crystal'],
+ ['Stjerneskær','Starlight'],
+ ['Ravfjord','Amber fjord'],
+ ['Perlemor','Mother of pearl']
 ];
 function layoutNumber(c){
   // Keep explicit sensor selections from 1.0.2.
@@ -352,7 +433,7 @@ function tileMarkup(r,i,d,h,lang,btn,layout){
   const level=Math.min(100,Math.max(0,rh??0));
   const pic=btn(primary,'pic',r.icon||j<0?icon(r.icon):roomPic(j,d,i));
   const name='<span class="top name">'+([2,6].includes(d)?pic:'')+escapeHTML(label)+'</span>';
-  const text=raw===null?'—':raw.toLocaleString(lang,{minimumFractionDigits:1,maximumFractionDigits:1})+'<sup>'+escapeHTML(unit)+'</sup>';
+  const text=temperatureText(t,lang);
   const hot=r.temperature?btn(r.temperature,'hot temp',text):'';
   const wet=r.humidity?btn(r.humidity,'wet hum',droplet+escapeHTML(reading(humidity,'%',lang))):'';
   const track='<span class="track" aria-hidden="true"><i></i></span>';
@@ -371,6 +452,7 @@ function tileMarkup(r,i,d,h,lang,btn,layout){
     if([5,9].includes(layout))body=row+hot+track+wet;
     if(layout===6)body=row+(raw===null?hot:dial)+wet;
     if(layout===7)body=row+hot+wet;
+    if(layout>=12)body=name+hot+wet+(level?glassLayer(layout,i):'');
     if(layout===11)body=name+hot+wet+(level?'<canvas class="water" aria-hidden="true" width="264" height="228" data-room="'+i+'" data-level="'+level+'"></canvas>':'');
   }
   return '<div class="tile room" style="--tone:'+tones[(j<0?i:j)%5]+';--heat:'+heat+';--rh:'+level+'%;--pct:'+pct+'%">'+body+'</div>';
@@ -464,6 +546,17 @@ section{color-scheme:light dark;--fg:light-dark(#192e40,#eaf0f6);--sub:light-dar
 details{border:1px solid var(--hair);border-radius:12px;background:var(--surface)}
 details details{margin:7px;background:var(--field)}
 summary{display:flex;align-items:center;gap:11px;min-height:45px;padding:9px 13px;font-size:13.5px;font-weight:540;cursor:pointer;list-style:none;border-radius:11px}
+.roomLine{display:grid;grid-template-columns:36px minmax(0,1fr) 36px 36px;align-items:start;gap:2px;margin:6px}
+.roomLine details{margin:0}
+.roomLine summary{padding-inline:7px;gap:6px}
+.roomLine summary span{overflow-wrap:anywhere}
+.roomLine button.move{padding:0;margin:4px 0;font-size:19px}
+.roomLine button:disabled{opacity:.3}
+.roomLine .grip{touch-action:none;cursor:grab}
+.roomLine.over{outline:2px solid var(--link);border-radius:10px}
+.roomLine:has(>details[open]){grid-template-columns:36px 1fr 36px 36px}
+.roomLine>details[open]{grid-column:1/-1;grid-row:2}
+.roomLine .up{grid-column:3}
 summary::-webkit-details-marker{display:none}
 summary ha-icon{color:var(--link);--mdc-icon-size:20px}
 summary:after{content:'›';margin-left:auto;font-size:20px;color:var(--sub)}
@@ -592,6 +685,56 @@ dialog::backdrop{background:#03060a66}
 .compact .name{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px}
 .compact .wet{font-size:13px}
 .compact .unit{padding:6px 9px}
+.glass .s6{--wet:var(--glint)}
+.glass .tile{padding-block:12px;border-radius:15px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--glint) 23%,transparent),inset 0 -3px 4px #04182744}
+.glass .pic{color:var(--glint)}
+.glass :is(.name,.hot,.wet){text-shadow:0 1px 3px #041422,0 0 9px #041422}
+.lake{pointer-events:none}
+.c12{--glass-bg:#161d35;--water:#398587;--deep:#493381;--glint:#a5ffe9;--tide:6s;--sky:#151f37}
+.c13{--glass-bg:#111831;--water:#187987;--deep:#493188;--glint:#8bffe3;--tide:3.3s;--sky:#295968}
+.c14{--glass-bg:#261815;--water:#af6323;--deep:#552314;--glint:#ffde96;--tide:3.8s;--sky:#653a20}
+.c15{--glass-bg:#142135;--water:#287984;--deep:#a26136;--glint:#ffdfad;--tide:4.2s;--sky:#22485b}
+.c16{--glass-bg:#1c1636;--water:#764997;--deep:#372679;--glint:#efc6ff;--tide:3.1s;--sky:#553061}
+.c17{--glass-bg:#2a1524;--water:#c37439;--deep:#462249;--glint:#ffcf96;--tide:3.6s;--sky:#6b2c33}
+.c18{--glass-bg:#0b2427;--water:#19876f;--deep:#064955;--glint:#c1ffce;--tide:3.3s;--sky:#27584c}
+.c19{--glass-bg:#302022;--water:#ac602a;--deep:#51251a;--glint:#ffda93;--tide:4.2s;--sky:#533820}
+.c20{--glass-bg:#111533;--water:#32609e;--deep:#2b114d;--glint:#9fefff;--tide:2.9s;--sky:#392c77}
+.c21{--glass-bg:#112126;--water:#976134;--deep:#0c505a;--glint:#ffda99;--tide:3.5s;--sky:#69482b}
+.c22{--glass-bg:#182234;--water:#618998;--deep:#655080;--glint:#e0fffc;--tide:3.9s;--sky:#3c5264}
+.lake{position:absolute;inset:calc(100% - var(--rh)) 0 0;background:linear-gradient(var(--water),var(--deep));z-index:-2}
+.rim{position:absolute;bottom:calc(100% - 1px);width:150%;left:-25%;height:16px;overflow:visible}
+.lake:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#ffffff12,transparent 7%,transparent 93%,#ffffff18)}
+@keyframes tide{from{transform:translateX(-13%)}to{transform:translateX(13%)}}
+.lake .rim{animation:tide var(--tide) ease-in-out infinite alternate;animation-delay:var(--delay)}
+.glass .tile{background:radial-gradient(ellipse at 42% -50%,var(--sky),transparent 74%),var(--glass-bg)}
+.c12 .tile{background:linear-gradient(145deg,#ffffff0c,transparent 55%),var(--glass-bg)}
+@keyframes rise{from{transform:translate(-12%,1px) scaleY(.85)}to{transform:translate(12%,-2px) scaleY(1.25)}}
+@keyframes drift{from{transform:translate(11%,0) skewX(9deg)}to{transform:translate(-11%,0) skewX(-10deg)}}
+@keyframes sparkle{0%{transform:translate(0,20%);opacity:0}25%,75%{opacity:1}100%{transform:translate(3%,-85%);opacity:0}}
+@keyframes shell{from{transform:translate(-3%,7%) rotate(-5deg)}to{transform:translate(4%,-9%) rotate(5deg)}}
+.lake .crest{animation:rise var(--tide) ease-in-out infinite alternate;animation-delay:var(--delay);transform-origin:center bottom}
+.lake .back{animation:tide calc(var(--tide)*1.32) ease-in-out infinite alternate-reverse;animation-delay:var(--delay);bottom:calc(100% + 1px);opacity:.66}
+.glow{position:absolute;inset:0;overflow:hidden;border-radius:inherit}
+.glow:before{content:'';position:absolute;inset:0 -35%;animation:drift calc(var(--tide)*1.24) ease-in-out var(--delay) infinite alternate;background:linear-gradient(108deg,transparent 19%,#54f8d82b 25%,#38ffd682 32%,transparent 42%,#c9acff77 64%,#60dfff3d 72%,transparent 85%)}
+.c13 .glow:before{background:repeating-linear-gradient(110deg,transparent 0 6%,#6bfadc2b 8%,#39ffd67a 10%,#a7f4ff25 11%,transparent 19%),linear-gradient(110deg,#3b0fd145,transparent,#60ffc755,transparent)}
+.c14 .tile{border-radius:20px}.c14 .glow:before{background:linear-gradient(118deg,transparent 23%,#ffd76c24 29%,#ffe4a484 33%,#f89d3040 40%,transparent 42% 54%,#fff5b845 60%,transparent 66%)}
+.c14 .lake:after,.c19 .lake:after{background:linear-gradient(90deg,#ffdc8880,transparent 5%,transparent 92%,#ffb85a66),radial-gradient(ellipse at bottom,#ff8e1e55,transparent 68%)}
+.c15 .lake{background:linear-gradient(var(--water),#4b5489 47%,#bd6841)}.c15 .glow:before{background:linear-gradient(115deg,transparent 20%,#2dffe2aa 34%,transparent 52%,#ffa548aa 69%,transparent 80%)}
+.c16 .tile{border-radius:10px}.c16 .glow:before{background:repeating-radial-gradient(ellipse at 55% -98%,transparent 0 7px,#f6dcff3b 8px,transparent 10px 15px),linear-gradient(60deg,#f356b955,transparent,#55e2ff55)}
+.c17 .lake{background:linear-gradient(var(--water),#a54544 48%,var(--deep))}.c17 .glow:before{background:radial-gradient(ellipse at 50% 0%,#ffcd598c,transparent 52%),repeating-linear-gradient(0deg,#fecb7122 0 1px,transparent 1px 6px)}
+.c18 .tile{border-radius:22px}.c18 .glow:before{background:repeating-linear-gradient(72deg,transparent 0 8%,#cdfff233 12%,transparent 13% 17%),linear-gradient(105deg,transparent,#57ff9170,transparent,#c8ff6a66,transparent)}
+.c19 .tile{background:radial-gradient(ellipse at 32% -30%,#79442b,transparent 64%),#1d171a}.c19 .glow:before{background:linear-gradient(125deg,#d9973170 30%,transparent 30% 43%,#ffd39155 43% 55%,transparent 55%),linear-gradient(37deg,transparent 40%,#924315a6 40% 62%,transparent 62%)}
+.c20 .lake{background:linear-gradient(var(--water),#283799 56%,#2b114d)}.c20 .glow:before{background:linear-gradient(100deg,transparent 20%,#00ffda95 28%,transparent 38%,#ff59dc6b 63%,#5f6fff70 77%,transparent)}
+.c21 .tile{background:linear-gradient(145deg,#3a2325,#122328 70%)}.c21 .glow:before{background:linear-gradient(123deg,transparent 14%,#ffab3caa 33%,transparent 44% 48%,#30ffe576 60%,transparent 79%)}
+.c22 .tile{border-radius:20px;background:linear-gradient(135deg,#60486858,transparent 55%,#7efcff33),#1a2636}
+.c22 .glow:before{background:linear-gradient(115deg,transparent 20%,#b4ffff99 34%,#fbe6ff9e 42%,#ffa2df70 52%,#ffe6b571 61%,#87fcef88 68%,transparent 80%)}
+.pearl,.stars{position:absolute;inset:0;width:100%;height:100%;animation:shell 3.8s ease-in-out var(--delay) infinite alternate}
+.stars{animation:sparkle 5s linear var(--delay) infinite}
+.glass:not(.inView) .lake *,.glass:not(.inView) .glow:before,
+.glass[data-motion=still] .lake *,.glass[data-motion=still] .glow:before{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){
+ .glass:not([data-motion=always]) .lake *,.glass:not([data-motion=always]) .glow:before{animation-play-state:paused}
+}
 .c1 .tile,.c11 .tile{padding-block:12px}
 .c11 .s6{--wet:#96eee6}
 .c11 .tile{background:#172329;box-shadow:inset 0 0 0 1px #c7ffff1f;border-radius:14px}
@@ -899,9 +1042,10 @@ class ClimatePulse extends HTMLElement{
     });
     this.lastWidth=null;
     this.resize.observe(this);
+    watchGlass(this);
     if(this.shadowRoot.querySelector(".c11"))startWater(this);
   }
-  disconnectedCallback(){this.stopWater?.();currentCards.delete(this);this.resize?.disconnect();clearTimeout(this.timer)}
+  disconnectedCallback(){this.glassObserver?.disconnect();this.glassObserver=null;this.stopWater?.();currentCards.delete(this);this.resize?.disconnect();clearTimeout(this.timer)}
   static getConfigElement(){return document.createElement('climatepulse-editor')}
   static getStubConfig(h){return {entity:Object.keys(h.states).find(k=>k.startsWith('climate.'))||'',rooms:[]}}
   setConfig(config){this.c=config;this.draw()}
@@ -914,8 +1058,18 @@ class ClimatePulse extends HTMLElement{
     const label=m[da?0:1];
     const btn=(id,cl,t)=>'<button type="button" class="'+cl+'" data-id="'+escapeHTML(id)+'">'+t+'</button>';
     const layout=layoutNumber(c);
-    const d=layout?[0,6,2,3,4,1,8,7,10,1,1,6][layout]:designNumber(c);
+    const d=layout>=12?6:layout?[0,6,2,3,4,1,8,7,10,1,1,6][layout]:designNumber(c);
 
+    if(layout>=12){
+      const unit=this.h.config?.unit_system?.temperature;
+      const camera=h[c.camera_image];
+      if(this.lastConfig!==c||this.glassClimate!==p||this.glassLang!==lang||
+         this.glassCamera!==camera||this.glassUnit!==unit)this.glassData=null;
+      this.glassClimate=p;this.glassLang=lang;this.glassCamera=camera;this.glassUnit=unit;
+      if(refreshGlass(this,c,h,lang,layout))return;
+    }else{
+      this.glassData=this.glassClimate=this.glassCamera=null;
+    }
     const tiles=rooms(c).map((r,i)=>tileMarkup(r,i,d,h,lang,btn,layout)).join('');
     const media=value=>{
       const raw=value?.media_content_id||value;
@@ -939,7 +1093,16 @@ class ClimatePulse extends HTMLElement{
     const root=this.shadowRoot;
     if(!root.firstChild)root.innerHTML='<style>'+css+'</style><ha-card><div class="panel"><div class="stage"></div><div class="body"></div><dialog></dialog></div></ha-card>';
     const panel=root.querySelector('.panel'),stage=panel.querySelector('.stage');
-    if(this.lastConfig!==c)panel.className=layout?'panel compact c'+layout:'panel';
+    if(this.lastConfig!==c){
+      panel.className=layout?'panel compact c'+layout:'panel';
+      panel.dataset.motion=c.motion||'system';
+      this.glassObserver?.disconnect();
+      this.glassObserver=null;
+      if(layout>=12){
+        panel.classList.add('glass');
+        watchGlass(this);
+      }
+    }
     stage.dataset.motion=c.motion||'system';
     stage.hidden=variant===6||!!photo;
     if(!stage.hidden&&this.variant!==variant){
@@ -1395,8 +1558,48 @@ class ClimateEditor extends HTMLElement{
     filled(group(general,'icons',tr('Tilstande · mdi: eller /local/','Modes · mdi: or /local/')),Object.entries(modes).map(([k,m])=>[k,m[da?0:1]]),()=>this.c.icons,()=>Object.fromEntries(Object.entries(modes).map(([k,m])=>[k,'mdi:'+m[2]])),icons=>update({icons}));
 
     const action=(parent,label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;parent.append(b)};
+    const moveRoom=(from,to)=>{
+      const rooms=[...this.c.rooms];
+      if(from===to||to<0||to>=rooms.length)return;
+      const order=rooms.map((_,i)=>i);
+      order.splice(to,0,order.splice(from,1)[0]);
+      // Keep expanded sections attached to the same room.
+      for(const node of root.querySelectorAll('details[data-key]')){
+        node.dataset.key=node.dataset.key.replace(/\d+$/,i=>order.indexOf(Number(i)));
+      }
+      update({rooms:order.map(i=>rooms[i])},true);
+      this.ui.querySelectorAll('.grip')[to]?.focus({preventScroll:true});
+    };
     list.forEach((r,i)=>{
-      const g=group(root,'r'+i,r.name||'#'+(i+1));
+      const row=document.createElement('div');
+      row.className='roomLine';row.dataset.index=i;root.append(row);
+      const control=(cls,text,label,fn)=>{
+        const b=document.createElement('button');
+        b.type='button';b.className='move '+cls;b.textContent=text;
+        b.title=label+' · '+(r.name||'#'+(i+1));b.setAttribute('aria-label',b.title);
+        b.onclick=fn;row.append(b);return b;
+      };
+      const grip=control('grip','⠿',tr('Træk rum','Drag room'),null);
+      grip.onpointerdown=e=>{
+        if(!e.isPrimary||e.button!==0)return;
+        grip.setPointerCapture(e.pointerId);
+        const at=p=>this.shadowRoot.elementFromPoint(p.clientX,p.clientY)?.closest('.roomLine');
+        grip.onpointermove=p=>{
+          const hit=at(p);
+          for(const line of root.querySelectorAll('.roomLine'))line.classList.toggle('over',line===hit);
+        };
+        grip.onlostpointercapture=grip.onpointercancel=()=>{
+          root.querySelector('.over')?.classList.remove('over');
+          grip.onpointermove=grip.onpointerup=null;
+        };
+        grip.onpointerup=p=>{
+          const dest=at(p);
+          if(dest)moveRoom(i,Number(dest.dataset.index));
+        };
+      };
+      const g=group(row,'r'+i,r.name||'#'+(i+1));
+      control('up','↑',tr('Flyt op','Move up'),()=>moveRoom(i,i-1)).disabled=i===0;
+      control('down','↓',tr('Flyt ned','Move down'),()=>moveRoom(i,i+1)).disabled=i===list.length-1;
       const change=patch=>update({rooms:this.c.rooms.map((v,j)=>j===i?{...v,...patch}:v)});
       form(g,r,[['name',tr('Navn','Name')],['temperature',tr('Temperatur','Temperature'),{entity:{domain:'sensor'}}],['humidity',tr('Fugt','Humidity'),{entity:{domain:'sensor'}}]],v=>{change({temperature:v.temperature,humidity:v.humidity,name:v.name});g.firstChild.lastChild.textContent=v.name||'#'+(i+1)});
       const roomIcons=group(g,'symbols'+i,tr('Rumikon','Room icon'),'shape-outline');

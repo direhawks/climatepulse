@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0
+
+- ClimatePulse 1.5.0 adds eleven Compact designs, from 12 · Aurora glass to 22 · Mother of pearl. Existing design numbers and defaults stay unchanged.
+- Reorder rooms with a drag handle or arrow buttons. Each room keeps its sensors, icon and colours.
+- Use CSS and SVG for the new water effects. Pause them off screen, skip unrelated entity changes and update readings in place.
+
 ## 1.4.2
 
 - Reuse the stationary part of each humidity ripple, highlight colours and the water clipping path.

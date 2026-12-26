@@ -27,7 +27,7 @@ with sync_playwright() as pw:
     }""")
     assert p.locator('.c1 .s6 .wave').count()==5
     if 'shot' in sys.argv:
-        p.evaluate("render(5,'heat',undefined,11)")
+        p.evaluate("render(5,'heat',undefined,12)")
         p.add_style_tag(content='ha-icon{display:inline-block}')
         p.evaluate("""()=>{for(const el of document.querySelector('climatepulse-card').shadowRoot.querySelectorAll('ha-icon')){
         const icons={'mdi:fan':'M12 12Q5 1 13 2T12 12Q23 5 22 13T12 12Q19 23 11 22T12 12Q1 19 2 11T12 12','mdi:swap-vertical':'M8 3v15M3 8l5-5 5 5M16 21V6M11 16l5 5 5-5','mdi:format-list-bulleted':'M6 7h15M6 12h15M6 17h15M3 7h.1M3 12h.1M3 17h.1'};
@@ -35,6 +35,31 @@ with sync_playwright() as pw:
         p.locator('climatepulse-card').screenshot(path='assets/preview.png')
         p.evaluate("render(5)")
     if 'logic' in sys.argv:
+        for layout in range(12,23):
+            p.evaluate("d=>render(5,'heat',undefined,d)",layout)
+            assert p.locator('.lake').count()==5 and not p.locator('canvas').count()
+            assert p.locator('.lake').first.evaluate('el=>getComputedStyle(el).getPropertyValue("--rh")')=='33%'
+        assert p.locator('.pearl').count()==5
+        p.evaluate('''()=>{
+            const el=document.querySelector('climatepulse-card'),root=el.shadowRoot;
+            const layer=root.querySelector('.rim');
+            const change=(t,h)=>{
+                el.hass={...el.h,states:{...el.h.states,'sensor.t0':{state:t},'sensor.h0':{state:h}}};
+            };
+            change('24.5','80');
+            if(root.querySelector('.rim')!==layer||root.querySelector('.room').style.getPropertyValue('--rh')!=='80%'||
+               !root.querySelector('.temp').textContent.includes('24.5')||!root.querySelector('.hum').textContent.includes('80.0'))throw Error('Live glass');
+            change('24.5','unavailable');
+            if(root.querySelectorAll('.lake').length!==4)throw Error('Unavailable');
+            change('24.5','38');
+        }''')
+        assert p.locator('.pearl').count()==5
+        p.wait_for_function("document.querySelector('climatepulse-card').shadowRoot.querySelector('.rim').getAnimations().some(a=>a.playState==='running')")
+        p.emulate_media(reduced_motion='reduce')
+        p.wait_for_function("document.querySelector('climatepulse-card').shadowRoot.querySelector('.rim').getAnimations().every(a=>a.playState==='paused')")
+        p.emulate_media(reduced_motion='no-preference')
+        p.locator('.hum').first.click()
+        assert p.evaluate('last')=='sensor.h0'
         p.evaluate("render(5,'heat',undefined,11)")
         water=p.locator('.water')
         assert water.count()==5 and water.first.get_attribute('data-level')=='33'
@@ -100,7 +125,7 @@ with sync_playwright() as pw:
             p.set_viewport_size({'width':w,'height':720})
             p.evaluate('''()=>{
                 const root=document.querySelector('climatepulse-card').shadowRoot;
-                for(const compact of [false,true])for(let d=1;d<=(compact?11:10);d++)for(const n of [1,3,5,8,12]){
+                for(const compact of [false,true])for(let d=1;d<=(compact?22:10);d++)for(const n of [1,3,5,8,12]){
                     render(n,'heat',compact?undefined:d,compact?d:undefined);
                     const panel=root.querySelector('.panel');
                     if(root.querySelectorAll((compact?'.c':'.s')+d+' .room').length!==n ||
@@ -129,7 +154,7 @@ with sync_playwright() as pw:
             field.evaluate("(f,v)=>f.dispatchEvent(new CustomEvent('value-changed',{detail:{value:{...f.data,...v}}}))",data)
         editor=p.locator('climatepulse-editor')
         assert fields.first.evaluate("f=>f.data.family")=='compact'
-        assert fields.nth(1).evaluate("f=>f.schema[0].selector.select.options.length===11 && f.schema[0].selector.select.options[10].label.includes('Nordisk glas') && f.data.compact==='1'")
+        assert fields.nth(1).evaluate("f=>f.schema[0].selector.select.options.length===22 && f.schema[0].selector.select.options.every((o,i)=>o.label.startsWith((i+1)+' · ') && +o.value===i+1) && f.schema[0].selector.select.options[10].label.includes('Nordisk glas') && f.data.compact==='1'")
         assert p.locator('section > details').count()==5
         change(fields.nth(1),{'compact':'5'})
         assert editor.evaluate('e=>e.c.compact')==5
@@ -235,10 +260,21 @@ with sync_playwright() as pw:
             p.locator(f'details[data-key={key}] > summary').click()
         colour(p.locator('[data-key=s0] input[type=color]').first)
         assert editor.evaluate('e=>e.c.rooms[0].style')=={'tc':'#ffaf50'}
+        editor.evaluate('''e=>e.setConfig({...e.c,rooms:[
+            {name:'A',temperature:'sensor.t0',humidity:'sensor.h0',icon:'mdi:star',style:{tc:'#ffaf50'}},
+            {name:'B',temperature:'sensor.t1'},{name:'C',temperature:'sensor.t2'}]})''')
+        first=editor.evaluate('e=>e.c.rooms[0]')
+        assert p.locator('.up').first.is_disabled() and p.locator('.down').last.is_disabled()
+        p.locator('.down').first.click()
+        assert editor.evaluate('e=>e.c.rooms[1]')==first
+        assert p.locator('[data-key=r1]').evaluate('e=>e.open')
+        p.locator('[data-key=r1] > summary').click()
+        p.locator('.grip').nth(1).drag_to(p.locator('.grip').first)
+        assert editor.evaluate('e=>e.c.rooms[0]')==first
         editor.evaluate('e=>e.remove()')
         p.evaluate('''()=>{
             const card=document.querySelector('climatepulse-card');
-            for(const compact of [false,true])for(let n=1;n<=10;n++){
+            for(const compact of [false,true])for(let n=1;n<=(compact?22:10);n++){
                 render(5,'heat',compact?undefined:n,compact?n:undefined);
                 card.setConfig({...card.c,sizes:{room:{width:148,height:84},steps:{width:44,height:46},drop:{width:140,height:42}}});
                 const panel=card.shadowRoot.querySelector('.panel');
